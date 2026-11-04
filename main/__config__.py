@@ -9,6 +9,8 @@ _LOG_CFG = 'cfg:'
 _RAM_EVSE = 'ram,EVSE'
 _EVSE_MIN_A = 6
 _EVSE_MAX_COUNT = 10
+_ID_MIN_LEN = 4
+_ID_MAX_LEN = 22
 _RUNTIME_KEYS = ('ERRORS',)
 def parse_switch(value, default=False):
  if value is None:
@@ -46,6 +48,8 @@ def normalize_value(variable, value):
    return None
  if ';' in text or '\n' in text or '\r' in text:
   return None
+ if variable == 'ID' and (not _valid_id(text)):
+  return None
  if variable.startswith('in,') or variable.startswith('inp,'):
   number = _parse_int(text)
   if number is None:
@@ -56,6 +60,8 @@ def normalize_value(variable, value):
    return None
   return str(number)
  return text
+def _valid_id(value):
+ return _ID_MIN_LEN <= len(value) <= _ID_MAX_LEN
 def _parse_int(text):
  try:
   number = float(text)
@@ -176,7 +182,7 @@ class Config:
      fixed = True
   if setting_changed or fixed:
    self.write_setting(setting)
-  if self.config['ID'] == '0':
+  if not _valid_id(self.config['ID']):
    id = bytearray(os.urandom(4))
    randId = ''
    for i in range(0, len(id)):

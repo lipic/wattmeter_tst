@@ -149,7 +149,7 @@ class TaskHandler:
   try:
    self.wlan_ap.config(essid=self.wifiManager.ap_ssid, password=self.wifiManager.ap_password, authmode=self.wifiManager.ap_authmode)
   except Exception as e:
-   pass
+   self.turnApOff()
  def turnApOff(self):
   try:
    self.wlan_ap.active(False)
