@@ -6,7 +6,6 @@ import wattmeterComInterface
 try:
  from main import evseComInterface
 except Exception as e:
- print('[ERR] evseComInterface z OTA nenacten, pouzivam zabudovany:', e)
  import evseComInterface
 import ntptime
 from asyn import Lock
@@ -30,7 +29,7 @@ WEB_WDT_PERIOD_S = 60
 WEB_WDT_TIMEOUT_S = 20
 WEB_WDT_FAIL_LIMIT = 8
 WEB_WDT_MAX_LAG_MS = 2000
-EV_CHARGING = (3, 4)
+EV_CHARGING = 3
 _ASYNCIO_V3 = hasattr(asyncio, 'Loop') and hasattr(asyncio, 'wait_for') and hasattr(asyncio, 'open_connection')
 def _reset_cause():
  try:
@@ -58,7 +57,7 @@ class TaskHandler:
   wattInterface = wattmeterComInterface.Interface(9600, lock=Lock(200))
   evseInterface = evseComInterface.Interface(9600, lock=Lock(200))
   self.wattmeter = wattmeter.Wattmeter(wattInterface, self.setting)
-  self.evse = evse.Evse(self.wattmeter, evseInterface, self.setting, wifi)
+  self.evse = evse.Evse(self.wattmeter, evseInterface, self.setting)
   self.webServerApp = webServerApp.WebServerApp(wifi, self.wattmeter, self.evse, wattInterface, evseInterface, self.setting)
   self.reset_cause = _reset_cause()
   self.uptime_ms = 0
@@ -70,7 +69,6 @@ class TaskHandler:
     from main.modbus_tcp import ModbusTCPServer
     self.modbus_tcp = ModbusTCPServer(wattmeter_data=self.wattmeter.data_layer.data, setting_data=self.setting.config, wifi=wifi, port=502)
    except Exception as e:
-    print(_LOG_ERR, 'modbus', e)
     import modbusTcp
     self.modbus_tcp = modbusTcp.Server(wattInterface, evseInterface)
   collect()
@@ -98,9 +96,8 @@ class TaskHandler:
    self.wifiManager.wlan_sta.connect(ssid, pwd)
    self.static_ip_is_set = True
    current_config = self.wifiManager.wlan_sta.ifconfig()
-   print('net:', current_config)
   except Exception as e:
-   print(_LOG_ERR, 'ip', e)
+   pass
  async def ledWifi(self):
   while True:
    await self.ledWifiHandler.ledHandler()
@@ -113,7 +110,6 @@ class TaskHandler:
   while True:
    if self.wifiManager.isConnected() and self.wattmeter.time_init == False:
     try:
-     print('Setting time')
      ntptime.host = '129.6.15.28'
      ntptime.settime()
      rtc = RTC()
@@ -129,11 +125,10 @@ class TaskHandler:
       self.ledErrorHandler.removeState(TIME_SYNC_ERR)
       self.errors &= ~TIME_SYNC_ERR
      else:
-      print('Invalid localtime tuple length')
+      pass
     except Exception as e:
      self.ledErrorHandler.addState(TIME_SYNC_ERR)
      self.errors |= TIME_SYNC_ERR
-     print(_LOG_ERR, 'time', e)
    await asyncio.sleep(10)
    collect()
  def store_dhcp_ifconfig(self):
@@ -145,24 +140,21 @@ class TaskHandler:
   try:
    return bool(self.wlan_ap.active())
   except Exception as e:
-   print(_LOG_ERR, 'ap', e)
    return None
  def turnApOn(self):
   try:
    self.wlan_ap.active(True)
   except Exception as e:
-   print(_LOG_ERR, 'ap', e)
    return
   try:
    self.wlan_ap.config(essid=self.wifiManager.ap_ssid, password=self.wifiManager.ap_password, authmode=self.wifiManager.ap_authmode)
   except Exception as e:
-   print(_LOG_ERR, 'ap', e)
    self.turnApOff()
  def turnApOff(self):
   try:
    self.wlan_ap.active(False)
   except Exception as e:
-   print(_LOG_ERR, 'ap', e)
+   pass
  def setApState(self, enabled):
   if enabled:
    self.ledWifiHandler.addState(AP)
@@ -183,15 +175,13 @@ class TaskHandler:
   if current is None:
    self.apRequested = enabled
    self.apFailCount = 0
-   print(_LOG_AP, enabled, '?')
   elif current == enabled:
    self.apRequested = enabled
    self.apFailCount = 0
-   print(_LOG_AP, enabled)
   else:
    self.apFailCount += 1
    if self.apFailCount == 1 or self.apFailCount % 60 == 0:
-    print(_LOG_AP, enabled, 'x', self.apFailCount)
+    pass
  async def apHandler(self):
   while True:
    try:
@@ -200,14 +190,13 @@ class TaskHandler:
     ap_enabled = self.setting.get_switch('sw,Wi-Fi AP', True)
     self.setApState(ap_enabled or self.apGrace > 0)
    except Exception as e:
-    print(_LOG_ERR, 'ap', e)
+    pass
    await asyncio.sleep(1)
  def webProbeIp(self):
   if self.wifiManager.isConnected():
    try:
     return self.wifiManager.wlan_sta.ifconfig()[0]
    except Exception as e:
-    print(_LOG_ERR, 'web', e)
     return None
   if self.isApActive():
    return '192.168.4.1'
@@ -215,10 +204,10 @@ class TaskHandler:
  def isCharging(self):
   try:
    for state in self.evse.data_layer.data['EV_STATE']:
-    if state in EV_CHARGING:
+    if state == EV_CHARGING:
      return True
   except Exception as e:
-   print(_LOG_ERR, 'web', e)
+   pass
   return False
  async def loopIsResponsive(self):
   start = time.ticks_ms()
@@ -243,7 +232,6 @@ class TaskHandler:
     drained += len(rest)
    return ok
   except Exception as e:
-   print(_LOG_WEB, 'err', e)
    return False
   finally:
    if writer is not None:
@@ -254,7 +242,6 @@ class TaskHandler:
      pass
  async def webWatchdog(self):
   if not _ASYNCIO_V3:
-   print(_LOG_WEB, 'off')
    return
   fails = 0
   proven = False
@@ -269,29 +256,25 @@ class TaskHandler:
      proven = True
     elif not await self.loopIsResponsive():
      fails = fails - 1 if fails > 0 else 0
-     print(_LOG_WEB, 'busy')
     else:
      fails += 1
-     print(_LOG_WEB, 'fail', fails)
      if fails >= WEB_WDT_FAIL_LIMIT:
       fails = WEB_WDT_FAIL_LIMIT
       if not proven:
-       print(_LOG_WEB, 'unproven')
+       pass
       elif self.isCharging():
-       print(_LOG_WEB, 'charging')
+       pass
       else:
-       print(_LOG_WEB, 'reset')
        await asyncio.sleep(1)
        reset()
    except Exception as e:
-    print(_LOG_ERR, 'web', e)
+    pass
    await asyncio.sleep(WEB_WDT_PERIOD_S)
  async def wifiHandler(self):
   while True:
    try:
     if self.wifiManager.isConnected():
      if self.setting.config['DHCP'] == '0' and (not self.static_ip_is_set):
-      print('net: static ip')
       self.set_static_ip()
      elif self.setting.config['DHCP'] == '1':
       self.store_dhcp_ifconfig()
@@ -313,7 +296,6 @@ class TaskHandler:
    except Exception as e:
     self.ledErrorHandler.addState(WIFI_HANDLER_ERR)
     self.errors |= WIFI_HANDLER_ERR
-    print(_LOG_ERR, 'wifi', e)
    collect()
    await asyncio.sleep(2)
  async def interface_handler(self):
@@ -325,7 +307,6 @@ class TaskHandler:
    except Exception as e:
     self.ledErrorHandler.addState(WATTMETER_ERR)
     self.errors |= WATTMETER_ERR
-    print(_LOG_ERR, 'watt', e)
    try:
     await self.evse.evse_handler()
     self.ledErrorHandler.removeState(EVSE_ERR)
@@ -333,9 +314,8 @@ class TaskHandler:
    except Exception as e:
     self.ledErrorHandler.addState(EVSE_ERR)
     self.errors |= EVSE_ERR
-    print(_LOG_ERR, 'evse', e)
    collect()
-   await asyncio.sleep_ms(max(0, 1500 - self.evse.optional_ms))
+   await asyncio.sleep(1.5)
  async def system_handler(self):
   tick = 0
   last_err = None
@@ -350,27 +330,14 @@ class TaskHandler:
     tick += 1
     if tick >= 60:
      tick = 0
-     print(_LOG_SYS, 'heap', mem_free())
    except Exception as e:
     msg = str(e)
     if msg != last_err:
      last_err = msg
-     print(_LOG_ERR, 'sys', msg)
    await asyncio.sleep(1)
  def diag_info(self):
   return {'uptime_s': self.uptime_ms // 1000, 'reset_cause': self.reset_cause, 'errors': self.errors, 'wattmeter_ok': self.wattmeter.data_valid(), 'evse_rs485': getattr(self.evse.evse_interface, 'stats', None)}
- async def meter_responder(self):
-  while True:
-   try:
-    if self.wifiManager.isConnected():
-     collect()
-     from main import meter_lan
-     await meter_lan.respond(self.wifiManager, self.setting, self.wattmeter)
-   except Exception as e:
-    print(_LOG_ERR, 'meter discovery', e)
-   await asyncio.sleep(5)
  def mainTaskHandlerRun(self):
-  print(_LOG_SYS, 'boot reset_cause={} heap={}'.format(self.reset_cause, mem_free()))
   loop = asyncio.get_event_loop()
   loop.create_task(self.wifiHandler())
   loop.create_task(self.apHandler())
@@ -381,7 +348,6 @@ class TaskHandler:
   loop.create_task(self.ledWifi())
   loop.create_task(self.webServerApp.webServer_run())
   loop.create_task(self.webWatchdog())
-  loop.create_task(self.meter_responder())
   if self.modbus_tcp is not None:
    loop.create_task(self.modbus_tcp.run())
   loop.run_forever()

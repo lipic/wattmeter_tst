@@ -1,7 +1,6 @@
 import bootloader
 from collections import OrderedDict
 import os
-import json
 from gc import collect
 collect()
 _SWITCH_ON = ('1', 'true', 'on', 'yes')
@@ -10,7 +9,6 @@ _LOG_CFG = 'cfg:'
 _RAM_EVSE = 'ram,EVSE'
 _EVSE_MIN_A = 6
 _EVSE_MAX_COUNT = 10
-_LINK = '_evse_wifi_'
 _ID_MIN_LEN = 4
 _ID_MAX_LEN = 22
 _RUNTIME_KEYS = ('ERRORS',)
@@ -121,15 +119,11 @@ class Config:
   self.SETTING_PROFILES = 'setting.dat'
   self.SETTING_TMP = 'setting.dat.tmp'
   self.ram = {}
-  self.links = {}
-  self.revision = 0
   self.handle_configure('txt,ACTUAL SW VERSION', self.boot.get_version(''))
  def get_switch(self, variable, default=False):
   return parse_switch(self.config.get(variable), default)
  def get_evse_current(self, evse_id):
   limit = int(self.config['inp,EVSE{}'.format(evse_id)])
-  if evse_id in self.links and limit > 80:
-   return 0
   if limit < _EVSE_MIN_A:
    return 0
   value = self.ram.get(_RAM_EVSE + str(evse_id))
@@ -151,7 +145,6 @@ class Config:
    return False
   limit = int(self.config['inp,EVSE{}'.format(evse_id)])
   if current < _EVSE_MIN_A or current > limit:
-   print(_LOG_CFG, 'ram range', variable, current)
    return False
   if current == limit:
    self.ram.pop(variable, None)
@@ -184,7 +177,6 @@ class Config:
     default = parse_switch(self.defaults.get(i), False)
     canonical = '1' if parse_switch(self.config[i], default) else '0'
     if self.config[i] != canonical:
-     print(_LOG_CFG, 'fix', i, canonical)
      self.config[i] = canonical
      setting[i] = canonical
      fixed = True
@@ -200,22 +192,13 @@ class Config:
   return self.config
  def handle_configure(self, variable, value):
   try:
-   if not isinstance(variable, str) or not variable or variable.startswith(_LINK) or any((c in variable for c in ';\r\n')):
+   if variable is None or len(variable) == 0:
     return False
    if variable.startswith(_RAM_EVSE):
-    ok = self._set_ram(variable, value)
-    if ok:
-     self.revision += 1
-    return ok
+    return self._set_ram(variable, value)
    new_value = normalize_value(variable, value)
    if new_value is None:
-    print(_LOG_CFG, 'bad', variable)
     return False
-   if self.links:
-    if variable == 'in,EVSE-NUMBER' and new_value != self.config[variable]:
-     return False
-    if variable.startswith('inp,EVSE') and int(variable[8:]) in self.links and (int(new_value) > 80):
-     return False
    self.handleDifferentRequests(variable, new_value)
    try:
     setting = self.read_setting()
@@ -224,13 +207,11 @@ class Config:
    if setting.get(variable) != new_value:
     setting[variable] = new_value
     self.write_setting(setting)
-    self.revision += 1
     self.getConfig()
    elif self.config.get(variable) != new_value:
     self.config[variable] = new_value
    return self.config.get(variable) == new_value
   except Exception as e:
-   print(_LOG_CFG, 'err', e)
    return False
  def handleDifferentRequests(self, variable, value):
   if variable == 'bt,RESET WATTMETER':
@@ -238,7 +219,6 @@ class Config:
    reset()
  def _parse_setting(self, path):
   setting = {}
-  links = {}
   with open(path) as f:
    for line in f:
     line = line.strip('\n').strip('\r')
@@ -247,54 +227,21 @@ class Config:
     try:
      variable, value = line.split(';', 1)
     except ValueError:
-     print(_LOG_CFG, 'line')
      continue
-    if variable.startswith(_LINK):
-     try:
-      index = int(variable[len(_LINK):])
-     except ValueError:
-      continue
-     if 1 <= index <= _EVSE_MAX_COUNT:
-      try:
-       link = json.loads(value)
-       links[index] = link if isinstance(link, dict) else {}
-      except ValueError:
-       links[index] = {}
-    else:
-     setting[variable] = value
-  if links != self.links:
-   self.links = links
+    setting[variable] = value
   return setting
  def read_setting(self):
   try:
    return self._parse_setting(self.SETTING_PROFILES)
   except OSError:
    return self._parse_setting(self.SETTING_TMP)
- def save_evse(self, amps, links):
-  settings = self.config.copy()
-  settings['in,EVSE-NUMBER'] = str(len(amps))
-  for i, current in enumerate(amps, 1):
-   settings['inp,EVSE' + str(i)] = str(current)
-  if settings == self.config and links == self.links:
-   return
-  self.write_setting(settings, links)
-  for i in range(1, _EVSE_MAX_COUNT + 1):
-   if self.links.get(i, {}).get('uid') != links.get(i, {}).get('uid'):
-    self.ram.pop(_RAM_EVSE + str(i), None)
-  self.config.update(settings)
-  self.links = links
-  self.revision += 1
- def write_setting(self, setting, links=None):
-  if links is None:
-   links = self.links
+ def write_setting(self, setting):
   with open(self.SETTING_TMP, 'w') as f:
    for variable, value in setting.items():
     f.write(variable)
     f.write(';')
     f.write(str(value))
     f.write('\n')
-   for i, link in links.items():
-    f.write(_LINK + str(i) + ';' + json.dumps(link) + '\n')
   try:
    os.remove(self.SETTING_PROFILES)
   except OSError:
