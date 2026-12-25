@@ -1,0 +1,2 @@
+def render(*a, **d):
+ yield '<div id=dataContainer ></div>'
