@@ -2,6 +2,13 @@
   "urls": [
     ["__config__.py", "github:lipic/wattmeter_tst/main/__config__.py"],
     ["evse.py", "github:lipic/wattmeter_tst/main/evse.py"],
+    ["evseComInterface.py", "github:lipic/wattmeter_tst/main/evseComInterface.py"],
+    ["evse_auth.py", "github:lipic/wattmeter_tst/main/evse_auth.py"],
+    ["evse_discovery.py", "github:lipic/wattmeter_tst/main/evse_discovery.py"],
+    ["evse_rs485.py", "github:lipic/wattmeter_tst/main/evse_rs485.py"],
+    ["evse_wifi.py", "github:lipic/wattmeter_tst/main/evse_wifi.py"],
+    ["home.py", "github:lipic/wattmeter_tst/main/home.py"],
+    ["meter_lan.py", "github:lipic/wattmeter_tst/main/meter_lan.py"],
     ["modbus_tcp.py", "github:lipic/wattmeter_tst/main/modbus_tcp.py"],
     ["registers.json", "github:lipic/wattmeter_tst/main/registers.json"],
     ["taskHandler.py", "github:lipic/wattmeter_tst/main/taskHandler.py"],
