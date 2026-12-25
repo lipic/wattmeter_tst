@@ -46,27 +46,31 @@ class WebServerApp:
   self.port = 8000
   self.datalayer = dict()
   self.setting = setting
-  self.ROUTES = [('/', self.main), ('/datatable', self.data_table), ('/overview', self.over_view), ('/updateWificlient', self.update_wificlient), ('/updateSetting', self.update_setting), ('/updateData', self.update_data), ('/updateEvse', self.update_evse), ('/settings', self.settings), ('/powerChart', self.power_chart), ('/energyChart', self.energy_chart), ('/getEspID', self.get_esp_id), ('/modbusRW', self.modbus_rw), ('/diag', self.diag)]
+  self.home = None
+  self.ROUTES = [('/', self.main), ('/datatable', self.data_table), ('/overview', self.over_view), ('/updateWificlient', self.update_wificlient), ('/updateSetting', self.update_setting), ('/updateData', self.update_data), ('/homeConfig', self.home_config), ('/meterDiscovery', self.meter_discovery), ('/meterReadings', self.meter_readings), ('/updateEvse', self.update_evse), ('/evseConfig', self.evse_config), ('/evseDiscovery', self.evse_discovery), ('/settings', self.settings), ('/powerChart', self.power_chart), ('/energyChart', self.energy_chart), ('/getEspID', self.get_esp_id), ('/modbusRW', self.modbus_rw), ('/diag', self.diag)]
   self.diag_provider = None
   self.app = picoweb.WebApp(None, self.ROUTES)
   self._install_request_timeout()
  def _install_request_timeout(self):
   if hasattr(self.app, '_handle_conn'):
+   print(_LOG_WEB, 'timeout fw')
    return
   if not _ASYNCIO_V3:
+   print(_LOG_WEB, 'timeout skip')
    return
   original = self.app._handle
   def guarded(reader, writer):
    try:
     yield from asyncio.wait_for(original(reader, writer), REQUEST_TIMEOUT_S)
    except Exception as e:
-    pass
+    print(_LOG_WEB, 'drop', e)
    finally:
     try:
      yield from writer.aclose()
     except Exception:
      pass
   self.app._handle = guarded
+  print(_LOG_WEB, 'timeout', REQUEST_TIMEOUT_S)
  def main(self, req, resp):
   collect()
   yield from picoweb.start_response(resp)
@@ -152,13 +156,80 @@ class WebServerApp:
      datalayer = {'process': 0}
    yield from picoweb.jsonify(resp, datalayer)
   else:
+   if getattr(req, 'qs', '') == 'meter=1':
+    values = self.wattmeter.data_layer.data
+    yield from picoweb.jsonify(resp, {k: values.get(k) for k in ('ID', 'P1', 'P2', 'P3')})
+    return
    charge_mode = int(self.setting.config['chargeMode'])
    self.wattmeter.data_layer.data['chargeMode'] = charge_mode
    yield from picoweb.start_response(resp, 'application/json')
    yield from self.awrite_json(resp, self.wattmeter.data_layer.data)
+ def _home(self):
+  if self.home is None:
+   collect()
+   from main import home, meter_lan
+   self.home = home.Home(self.wifi_manager, self.setting, meter_lan)
+  return self.home
+ def _live_json(self, resp, data):
+  yield from picoweb.start_response(resp, 'application/json', headers='Cache-Control: no-store\r\n')
+  yield from self.awrite_json(resp, data)
+ def home_config(self, req, resp):
+  home = self._home()
+  data = {'error': 'invalid'}
+  if req.method == 'GET':
+   data = {'config': home.config}
+  elif req.method == 'POST' and self._is_json(req):
+   from main.home import MAX_CONFIG
+   body = (yield from self.read_json(req, MAX_CONFIG))
+   if body is not None:
+    data = (yield from home.save(body))
+  yield from self._live_json(resp, data)
+ def meter_discovery(self, req, resp):
+  home = self._home()
+  data = {'meters': [], 'error': 'invalid'}
+  if req.method == 'GET':
+   data = (yield from home.discover())
+  elif req.method == 'POST' and self._is_json(req):
+   body = (yield from self.read_json(req, 128))
+   if body is not None:
+    data = (yield from home.discover(body))
+  yield from self._live_json(resp, data)
+ def meter_readings(self, req, resp):
+  data = {'meters': [], 'error': 'invalid'}
+  if req.method == 'GET':
+   data = (yield from self._home().readings())
+  yield from self._live_json(resp, data)
  def update_evse(self, req, resp):
   yield from picoweb.start_response(resp, 'application/json')
-  yield from resp.awrite(self.evse.data_layer.__str__())
+  yield from self.awrite_json(resp, self.evse.snapshot())
+ def evse_config(self, req, resp):
+  collect()
+  stations = self.evse.stations()
+  data = {'process': False, 'error': 'invalid'}
+  if req.method == 'GET':
+   data = stations.config()
+  elif req.method == 'POST' and self._is_json(req):
+   body = await self.read_json(req, 3072)
+   if body is not None:
+    data = await stations.save(body)
+  yield from picoweb.start_response(resp, 'application/json')
+  yield from self.awrite_json(resp, data)
+ def evse_discovery(self, req, resp):
+  collect()
+  stations = self.evse.stations()
+  data = {'stations': [], 'error': 'invalid'}
+  if req.method == 'GET':
+   data = await stations.search()
+  elif req.method == 'POST' and self._is_json(req):
+   body = await self.read_json(req)
+   if body is not None:
+    data = await stations.search(body)
+  yield from self._live_json(resp, data)
+ def _is_json(self, req):
+  for key in req.headers:
+   if key.lower() == b'content-type':
+    return req.headers[key].lower().split(b';', 1)[0].strip() == b'application/json'
+  return False
  def update_wificlient(self, req, resp):
   collect()
   if req.method == 'POST':
@@ -252,12 +323,12 @@ class WebServerApp:
     hi = mid
    collect()
   return lo
- def read_json(self, req):
+ def read_json(self, req, max_body=MAX_BODY):
   try:
-   size = int(req.headers.get(b'Content-Length', 0))
+   size = int(req.headers.get(b'Content-Length', req.headers.get(b'content-length', 0)))
   except Exception:
    size = 0
-  if size <= 0 or size > MAX_BODY:
+  if size <= 0 or size > max_body:
    return None
   try:
    body = (yield from req.reader.readexactly(size))
@@ -279,8 +350,10 @@ class WebServerApp:
   return data if isinstance(data, dict) else None
  async def webServer_run(self):
   try:
+   print('Webserver app started')
    self.app.run(debug=False, host='', port=self.port)
    while True:
     await asyncio.sleep(100)
   except Exception as e:
+   print(_LOG_WEB, 'err', e)
    reset()

@@ -200,14 +200,18 @@ class Wattmeter:
    total_energy = 0
    for minute_energy in e15:
     total_energy += minute_energy
+   self.logger.debug('total_energy={}Wh; max_e15={}Wh; max_p={}W; sum_p= {}W'.format(total_energy, max_e15, max_p, sum_p))
    if total_energy < -max_e15 or sum_p < -max_p:
+    self.logger.debug('Relay off')
     self.relay.off()
     self.data_layer.data['RELAY'] = 0
     self.e15_p_lock = True
    else:
+    self.logger.debug('Relay on')
     self.relay.on()
     self.data_layer.data['RELAY'] = 1
   else:
+   self.logger.debug('e15_p_lock_counter={}'.format(self.e15_p_lock_counter))
    self.e15_p_lock_counter += 1
    self.relay.off()
    if self.e15_p_lock_counter > 40:
@@ -360,7 +364,7 @@ class FileHandler:
     return []
    return energy
   except Exception as e:
-   pass
+   print('Error: ', e)
  def write_data(self, file, data):
   lines = []
   for variable, value in data.items():
