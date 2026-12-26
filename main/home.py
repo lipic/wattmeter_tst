@@ -8,19 +8,19 @@ except ImportError:
   return int(monotonic() * 1000)
  def ticks_diff(a, b):
   return a - b
-_ef = ('auto', 'pv', 'ev', 'heat', 'weather', 'motion', 'phases')
-_ei = ('pump', 'aircon', 'washer', 'pool', 'socket')
-_bG = 4096
-def _fb(value, low, high):
+_ej = ('auto', 'pv', 'ev', 'heat', 'weather', 'motion', 'phases')
+_em = ('pump', 'aircon', 'washer', 'pool', 'socket')
+_bH = 4096
+def _fg(value, low, high):
  return isinstance(value, str) and low <= len(value) <= high and (value.strip() == value) and (not any((ord(c) < 32 or ord(c) == 127 for c in value)))
-def _ct(body, local_ip):
- if not isinstance(body, dict) or len(body) != len(_ef) + 1 or any((type(body.get(k)) is not bool for k in _ef)):
+def _cv(body, local_ip):
+ if not isinstance(body, dict) or len(body) != len(_ej) + 1 or any((type(body.get(k)) is not bool for k in _ej)):
   return 'invalid'
  meters = body.get('meters')
  if not isinstance(meters, list) or len(meters) > 10:
   return 'invalid'
  for i, meter in enumerate(meters):
-  if not isinstance(meter, dict) or len(meter) != 4 or (not _fb(meter.get('id'), 4, 22)) or (not _fb(meter.get('name'), 1, 36)) or (meter.get('type') not in _ei) or (not local_ip(meter.get('ip'))):
+  if not isinstance(meter, dict) or len(meter) != 4 or (not _fg(meter.get('id'), 4, 22)) or (not _fg(meter.get('name'), 1, 36)) or (meter.get('type') not in _em) or (not local_ip(meter.get('ip'))):
    return 'invalid'
   for j in range(i):
    if meters[j]['ip'] == meter['ip'] or meters[j]['id'] == meter['id']:
@@ -35,70 +35,76 @@ class Home:
   self.busy = False
   self.reading = False
   self.samples = {}
-  self._cg = 0
-  self._es = False
-  self.config = self._eN() if path else None
- def _eN(self):
+  self._ci = 0
+  self._fm = {}
+  self.lost = False
+  self._dB = None
+  self._ex = False
+  self.config = self._eS() if path else None
+ def _eS(self):
   for path in (self.path, self.path + '.bak'):
    try:
     with open(path) as f:
      data = json.load(f)
-    if not _ct(data, self.lan.local_ip):
-     self._es = path != self.path
+    if not _cv(data, self.lan.local_ip):
+     self._ex = path != self.path
      return data
    except (OSError, ValueError, TypeError):
     pass
   return None
- def _er(self, config):
-  tmp, _es = (self.path + '.tmp', self.path + '.bak')
+ def _ew(self, config):
+  tmp, _ex = (self.path + '.tmp', self.path + '.bak')
   with open(tmp, 'w') as f:
    json.dump(config, f)
   try:
-   os.remove(self.path if self._es or self.config is None else _es)
+   os.remove(self.path if self._ex or self.config is None else _ex)
   except OSError as e:
    if e.args[0] != 2:
     raise
-  if not self._es and self.config is not None:
-   os.rename(self.path, _es)
-   self._es = True
+  if not self._ex and self.config is not None:
+   os.rename(self.path, _ex)
+   self._ex = True
   os.rename(tmp, self.path)
-  self._es = False
- def _eY(self, meter):
+  self._ex = False
+ def _fd(self, meter):
   if meter.get('id') == str(self.setting.config['ID']):
    return True
   return self.wifi.isConnected() and self.wifi.wlan_sta.ifconfig()[0] == meter['ip']
  async def save(self, body):
-  error = _ct(body, self.lan.local_ip)
+  error = _cv(body, self.lan.local_ip)
   if error or self.busy:
    return {'error': error or 'busy'}
   self.busy = True
   try:
    old = self.config['meters'] if self.config else ()
    for meter in body['meters']:
-    if self._eY(meter):
+    if self._fd(meter):
      return {'error': 'self'}
     if any((m['id'] == meter['id'] and m['ip'] == meter['ip'] for m in old)):
      continue
     try:
-     peer = await self.lan._do(self.wifi, meter['ip'])
+     peer = await self.lan._dq(self.wifi, meter['ip'])
     except ValueError:
      return {'error': 'invalid'}
     except OSError:
      return {'error': 'offline'}
-    if self._eY(peer):
+    if self._fd(peer):
      return {'error': 'self'}
     if peer['id'] != meter['id'] or peer['ip'] != meter['ip']:
      return {'error': 'offline'}
    if body != self.config:
     if self.path:
      try:
-      self._er(body)
+      self._ew(body)
      except OSError:
       return {'error': 'storage'}
     self.config = body
     if old != body['meters']:
      self.samples = {}
-     self._cg = 0
+     self._ci = 0
+     self._fm = {}
+     self.lost = False
+     self._dB = None
    return {'config': self.config}
   finally:
    self.busy = False
@@ -109,14 +115,14 @@ class Home:
   try:
    if query is None:
     rows = await self.lan.discover(self.wifi)
-    return {'meters': [m for m in rows if not self._eY(m)]}
+    return {'meters': [m for m in rows if not self._fd(m)]}
    ip = query.get('ip')
    if len(query) != 1 or not self.lan.local_ip(ip):
     return {'meters': [], 'error': 'invalid'}
-   if self._eY(query):
+   if self._fd(query):
     return {'meters': [], 'error': 'self'}
-   meter = await self.lan._do(self.wifi, ip)
-   if self._eY(meter):
+   meter = await self.lan._dq(self.wifi, ip)
+   if self._fd(meter):
     return {'meters': [], 'error': 'self'}
    meter['w'] = await self.lan.measure(self.wifi, meter)
    return {'meters': [meter]}
@@ -126,7 +132,21 @@ class Home:
    return {'meters': [], 'error': 'offline'}
   finally:
    self.busy = False
- async def _dx(self):
+ async def _dM(self, meters):
+  self._dB = ticks_ms()
+  self.lost = False
+  try:
+   found = await self.lan.discover(self.wifi)
+  except (OSError, ValueError, MemoryError):
+   return
+  if meters is not self.config['meters']:
+   return
+  for peer in found:
+   for m in meters:
+    if m['id'] == peer['id'] and self._fm.get(m['id'], m['ip']) != peer['ip']:
+     self._fm[m['id']] = peer['ip']
+     self.samples.pop(m['id'], None)
+ async def _dz(self):
   meters = self.config['meters'] if self.config else ()
   if not meters:
    return {'meters': []}
@@ -134,19 +154,26 @@ class Home:
    self.reading = True
    try:
     start = ticks_ms()
+    if self.lost and (not self.busy) and (self._dB is None or not 0 <= ticks_diff(start, self._dB) < 60000):
+     await self._dM(meters)
     for _ in meters:
-     if ticks_diff(ticks_ms(), start) >= 3000:
+     if ticks_diff(ticks_ms(), start) >= 3000 or meters is not self.config['meters']:
       break
-     m = meters[self._cg]
-     self._cg = (self._cg + 1) % len(meters)
+     m = meters[self._ci]
+     self._ci = (self._ci + 1) % len(meters)
      last = self.samples.get(m['id'])
      if last and 0 <= ticks_diff(ticks_ms(), last[0]) < 5000:
       continue
      w = None
-     if not self._eY(m):
-      w = await self.lan.measure(self.wifi, m)
+     peer = m
+     if m['id'] in self._fm:
+      peer = {'id': m['id'], 'ip': self._fm[m['id']]}
+     if not self._fd(peer):
+      w = await self.lan.measure(self.wifi, peer)
      if meters is not self.config['meters']:
       break
+     if w is None:
+      self.lost = True
      self.samples[m['id']] = (ticks_ms(), w)
    finally:
     self.reading = False

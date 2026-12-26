@@ -13,19 +13,19 @@ except ImportError:
   return int(time.monotonic() * 1000)
  def ticks_diff(a, b):
   return a - b
-_bJ = b'VILMIO-EVSE/1?'
-_bh = b'VILMIO-EVSE/1 4 8000 '
-_cZ = b'_vilmio-evse._tcp.local'
-_eH = ('224.0.0.251', 5353)
+_bK = b'VILMIO-EVSE/1?'
+_bi = b'VILMIO-EVSE/1 4 8000 '
+_db = b'_vilmio-evse._tcp.local'
+_eM = ('224.0.0.251', 5353)
 _PTR = b'V1\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x0c_vilmio-evse\x04_tcp\x05local\x00\x00\x0c\x00\x01'
-def _eM(ip):
+def _eR(ip):
  if not isinstance(ip, str):
   raise ValueError()
  raw = bytes((int(n) for n in ip.split('.')))
  if len(raw) != 4:
   raise ValueError()
  return int.from_bytes(raw, 'big')
-def _eR(data, pos):
+def _eW(data, pos):
  labels = []
  end = 0
  size = 0
@@ -58,7 +58,7 @@ def _txt(data):
    fields[pair[0]] = pair[1]
   pos = end
  return fields
-def _eQ(data, ip):
+def _eV(data, ip):
  if len(data) < 12 or data[:2] != _PTR[:2]:
   return None
  flags, qd, an, ns, ar = struct.unpack_from('>HHHHH', data, 2)
@@ -66,14 +66,14 @@ def _eQ(data, ip):
   return None
  pos = 12
  if qd:
-  _dv, pos = _eR(data, pos)
-  if _dv != _cZ or data[pos:pos + 4] != _PTR[-4:]:
+  _dx, pos = _eW(data, pos)
+  if _dx != _db or data[pos:pos + 4] != _PTR[-4:]:
    return None
   pos += 4
  instance = None
  records = {}
  for _ in range(an + ns + ar):
-  _fh, pos = _eR(data, pos)
+  _fn, pos = _eW(data, pos)
   if pos + 10 > len(data):
    return None
   kind, cls, ttl, length = struct.unpack_from('>HHIH', data, pos)
@@ -82,35 +82,35 @@ def _eQ(data, ip):
   if end > len(data):
    return None
   if ttl and cls & 32767 == 1:
-   if kind == 12 and _fh == _cZ:
-    instance, tail = _eR(data, pos)
-    if tail != end or not instance.endswith(b'.' + _cZ):
+   if kind == 12 and _fn == _db:
+    instance, tail = _eW(data, pos)
+    if tail != end or not instance.endswith(b'.' + _db):
      return None
    elif kind == 33 and length > 6 and (struct.unpack_from('>H', data, pos + 4)[0] == 8000):
-    host, tail = _eR(data, pos + 6)
+    host, tail = _eW(data, pos + 6)
     if tail != end:
      return None
-    records[_fh, 33] = host
+    records[_fn, 33] = host
    elif kind == 16:
-    records[_fh, 16] = data[pos:end]
+    records[_fn, 16] = data[pos:end]
    elif kind == 1 and length == 4:
-    records[_fh, 1] = int.from_bytes(data[pos:end], 'big')
+    records[_fn, 1] = int.from_bytes(data[pos:end], 'big')
   pos = end
  host = records.get((instance, 33))
- if not host or records.get((host, 1)) != _eM(ip):
+ if not host or records.get((host, 1)) != _eR(ip):
   return None
  txt = _txt(records.get((instance, 16), b''))
  if txt.get(b'version') == b'1' and txt.get(b'type') == b'4':
   return (txt.get(b'uid', b''), txt.get(b'name', b''))
  return None
-def _dI(data, peer):
+def _dL(data, peer):
  ip, port = peer
- if port == 48800 and data.startswith(_bh):
-  addr, uid, name = data[len(_bh):].split(b' ', 2)
+ if port == 48800 and data.startswith(_bi):
+  addr, uid, name = data[len(_bi):].split(b' ', 2)
   if addr != ip.encode():
    return None
- elif port == _eH[1]:
-  fields = _eQ(data, ip)
+ elif port == _eM[1]:
+  fields = _eV(data, ip)
   if not fields:
    return None
   uid, name = fields
@@ -126,8 +126,8 @@ async def discover(ip, mask):
  stations = {}
  sock = None
  try:
-  addr = _eM(ip)
-  bits = _eM(mask)
+  addr = _eR(ip)
+  bits = _eR(mask)
   net = addr & bits
   last = net | bits ^ 4294967295
   hosts = last - net
@@ -145,17 +145,17 @@ async def discover(ip, mask):
    pass
   udp = (broadcast, 48800)
   limited = ('255.255.255.255', 48800)
-  _dX = ((0, _bJ, udp), (175, _PTR, _eH), (500, _bJ, limited), (800, _bJ, udp), (975, _PTR, _eH))
-  _dA = False
+  _eb = ((0, _bK, udp), (175, _PTR, _eM), (500, _bK, limited), (800, _bK, udp), (975, _PTR, _eM))
+  _dD = False
   start = ticks_ms()
   sent = 0
   while len(stations) < 16:
    elapsed = ticks_diff(ticks_ms(), start)
    if elapsed >= 1600:
     break
-   if sent < len(_dX) and elapsed >= _dX[sent][0]:
-    _, query, dest = _dX[sent]
-    if dest != limited or not _dA:
+   if sent < len(_eb) and elapsed >= _eb[sent][0]:
+    _, query, dest = _eb[sent]
+    if dest != limited or not _dD:
      try:
       sock.sendto(query, dest)
      except OSError:
@@ -171,14 +171,14 @@ async def discover(ip, mask):
      break
     if not data:
      return list(stations.values())
-    if peer[0] != ip and net < _eM(peer[0]) < last:
+    if peer[0] != ip and net < _eR(peer[0]) < last:
      try:
-      station = _dI(data, peer)
+      station = _dL(data, peer)
      except (IndexError, ValueError):
       continue
      if station:
       if peer[1] == 48800:
-       _dA = True
+       _dD = True
       stations[station['uid']] = station
       if len(stations) == 16:
        break
