@@ -1,13 +1,13 @@
 import binascii
 import hashlib
 import os
-_cW = 12000
-_aJ = 4000
+_cZ = 12000
+_aL = 4000
 def _hex(value, size):
  return isinstance(value, str) and len(value) == size and all((c in '0123456789abcdef' for c in value))
-def _eu():
+def _eA():
  return binascii.hexlify(os.urandom(16)).decode()
-class _eJ:
+class _eP:
  def __init__(self, uid, key):
   if not (isinstance(uid, str) and 12 <= len(uid) <= 32 and _hex(uid, len(uid)) and _hex(key, 32)):
    raise ValueError()
@@ -15,40 +15,40 @@ class _eJ:
   block = binascii.unhexlify(key) + bytes(48)
   self.inner = bytes((x ^ 54 for x in block))
   self.outer = bytes((x ^ 92 for x in block))
- def _fe(self, message):
+ def _fk(self, message):
   data = ('vilmio-evse/1|' + self.uid + '|' + message).encode()
   digest = hashlib.sha256(self.inner + data).digest()
   return binascii.hexlify(hashlib.sha256(self.outer + digest).digest()).decode()
- def _dP(self, mac, message):
+ def _dU(self, mac, message):
   if not _hex(mac, 64):
    raise ValueError()
-  expected = self._fe(message)
+  expected = self._fk(message)
   diff = 0
   for i in range(64):
    diff |= ord(mac[i]) ^ ord(expected[i])
   if diff:
    raise ValueError()
-def _df(op, nonce, amps):
+def _dj(op, nonce, amps):
  if not _hex(nonce, 32) or type(amps) is not int or (not (op == 'status' and amps == -1 or (op == 'set' and (amps == 0 or 6 <= amps <= 80)))):
   raise ValueError()
  return '{}|{}|{}'.format(op, nonce, amps)
-def _cq(request, challenge, accepted, state):
+def _cu(request, challenge, accepted, state):
  if not _hex(challenge, 32) or type(accepted) is not int or accepted not in (0, 1) or (not isinstance(state, (tuple, list))) or (len(state) != 4) or any((type(v) is not int or not 0 <= v <= 65535 for v in state)) or (state[0] not in (0, 1)):
   raise ValueError()
  return 'reply|{}|{}|{}|{}|{}|{}|{}'.format(request, challenge, accepted, state[0], state[1], state[2], state[3])
-_dG = ('balance', 'grid', 'solar', 'hdo', 'manual', 'off', 'hold', 'meter', 'waiting')
-_dF = _dG + ('', 'ocpp', 'station', 'local', 'target', 'auth', 'fault')
-_eI = ('eco', 'fast', 'manual')
-def _bP(message, mode):
- if mode not in _eI:
+_dL = ('balance', 'grid', 'solar', 'hdo', 'manual', 'off', 'hold', 'meter', 'waiting')
+_dK = _dL + ('', 'ocpp', 'station', 'local', 'target', 'auth', 'fault')
+_eO = ('eco', 'fast', 'manual')
+def _bR(message, mode):
+ if mode not in _eO:
   raise ValueError()
  return message + '|m1|' + mode
-def _aS(message, source):
- if source not in _dG:
+def _aU(message, source):
+ if source not in _dL:
   raise ValueError()
  return message + '|t1|' + source
-def _V(message, values):
- if not isinstance(values, (tuple, list)) or len(values) != 13 or values[0] not in _dF:
+def _X(message, values):
+ if not isinstance(values, (tuple, list)) or len(values) != 13 or values[0] not in _dK:
   raise ValueError()
  parts = [message, 't1', values[0]]
  for value in values[1:]:
@@ -56,51 +56,51 @@ def _V(message, values):
    raise ValueError()
   parts.append('-' if value is None else str(value))
  return '|'.join(parts)
-def _dO(values):
+def _dT(values):
  reason, managed, cap, power, i1, i2, i3, wh, measured, soc, phases, maximum, ocpp = values
  if managed not in (0, 1) or measured not in (0, 1) or phases not in (None, 1, 3) or (soc is not None and (not 0 <= soc <= 100)) or (wh is not None and wh < 0) or any((v is not None and (not 0 <= v <= 80) for v in (cap, maximum))) or (ocpp is not None and (not 0 <= ocpp <= 65535)) or any((v is not None and (not -32768 <= v <= 32767) for v in (i1, i2, i3))):
   raise ValueError()
  return {'managed': bool(managed), 'cap_a': cap, 'reason': reason, 'power_w': power, 'currents_ca': None if None in (i1, i2, i3) else [i1, i2, i3], 'session_wh': wh, 'measured': bool(measured), 'soc': soc, 'phases': phases, 'local_max_a': maximum, 'ocpp_a': ocpp}
-class Client(_eJ):
- _do = False
+class Client(_eP):
+ _dt = False
  telemetry = None
  mode = None
  def request(self, amps=-1, challenge=None, source=None):
   op = 'status' if challenge is None else 'set'
-  nonce = _eu() if challenge is None else challenge
-  request = _df(op, nonce, amps)
+  nonce = _eA() if challenge is None else challenge
+  request = _dj(op, nonce, amps)
   body = {'uid': self.uid, 'op': op, 'nonce': nonce, 'amps': amps}
   if op == 'status':
    body['telemetry'] = 1
    body['modes'] = 1
-  elif self._do and source is not None:
+  elif self._dt and source is not None:
    body['source'] = source
-   request = _aS(request, source)
-  body['mac'] = self._fe(request)
+   request = _aU(request, source)
+  body['mac'] = self._fk(request)
   return body
  def verify(self, body, reply):
   self.telemetry = None
   if not isinstance(reply, dict):
    raise ValueError()
   challenge, accepted, state = (reply.get('challenge'), reply.get('accepted'), reply.get('state'))
-  request = _df(body['op'], body['nonce'], body['amps'])
+  request = _dj(body['op'], body['nonce'], body['amps'])
   if 'source' in body:
-   request = _aS(request, body['source'])
-  message = _cq(request, challenge, accepted, state)
+   request = _aU(request, body['source'])
+  message = _cu(request, challenge, accepted, state)
   if 'source' in body:
-   message = _V(message, reply.get('telemetry'))
+   message = _X(message, reply.get('telemetry'))
   elif 'telemetry' in reply:
    if body['op'] != 'status' or type(reply['telemetry']) is not int or reply['telemetry'] != 1:
     raise ValueError()
    message += '|t1'
    if 'mode' in reply:
-    message = _bP(message, reply['mode'])
-  self._dP(reply.get('mac'), message)
+    message = _bR(message, reply['mode'])
+  self._dU(reply.get('mac'), message)
   if body['op'] == 'set' and (accepted != 1 or challenge != body['nonce']):
    raise ValueError()
   if body['op'] == 'status':
-   self._do = 'telemetry' in reply
-   self.mode = reply.get('mode') if self._do else None
+   self._dt = 'telemetry' in reply
+   self.mode = reply.get('mode') if self._dt else None
   elif 'source' in body:
-   self.telemetry = _dO(reply['telemetry'])
+   self.telemetry = _dT(reply['telemetry'])
   return (challenge, state)
