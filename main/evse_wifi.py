@@ -3,10 +3,10 @@ import sys
 import time
 if sys.implementation.name == 'micropython':
  import uasyncio as asyncio
- from main.evse_auth import Client, _cZ, _aL
+ from main.evse_auth import Client, _db, _aL
 else:
  import asyncio
- from .evse_auth import Client, _cZ, _aL
+ from .evse_auth import Client, _db, _aL
 def _now():
  if hasattr(time, 'ticks_ms'):
   return time.ticks_ms()
@@ -15,7 +15,7 @@ def _age(start):
  if hasattr(time, 'ticks_diff'):
   return time.ticks_diff(time.ticks_ms(), start)
  return _now() - start
-def _dh(ip):
+def _dj(ip):
  if not isinstance(ip, str) or not 7 <= len(ip) <= 15:
   raise ValueError()
  parts = ip.split('.')
@@ -28,26 +28,26 @@ def _dh(ip):
    raise ValueError()
   value = value << 8 | n
  return value
-def _ez(ip, net):
+def _eD(ip, net):
  own, mask = net
- addr, host, bits = (_dh(ip), _dh(own), _dh(mask))
- _eM = host & bits
+ addr, host, bits = (_dj(ip), _dj(own), _dj(mask))
+ _eQ = host & bits
  hosts = 4294967295 ^ bits
- if not bits or hosts & hosts + 1 or host == addr or (not _eM < host < _eM + hosts) or (not _eM < addr < _eM + hosts) or (addr >> 24 in (0, 127)) or (addr >> 24 >= 224):
+ if not bits or hosts & hosts + 1 or host == addr or (not _eQ < host < _eQ + hosts) or (not _eQ < addr < _eQ + hosts) or (addr >> 24 in (0, 127)) or (addr >> 24 >= 224):
   raise ValueError()
  return ip
-def _fc(value):
+def _fg(value):
  if not isinstance(value, str) or not value.strip() or len(value.encode()) > 32 or any((ord(c) < 32 or 127 <= ord(c) < 160 or c in ';<>&"|' for c in value)):
   raise ValueError()
  return value.strip()
-def _dp(info, ip, net):
+def _dr(info, ip, net):
  if not isinstance(info, dict) or info.get('ip') != ip or info.get('port') != 8000 or (info.get('type') != 4) or (info.get('version') != 1):
   raise ValueError()
  uid = info.get('uid')
  if not isinstance(uid, str) or not 12 <= len(uid) <= 32 or any((c not in '0123456789abcdef' for c in uid)):
   raise ValueError()
- return {'uid': uid, 'ip': _ez(ip, net), 'name': _fc(info.get('name')), 'port': 8000, 'version': 1, 'type': 4}
-async def _eW(ip, command):
+ return {'uid': uid, 'ip': _eD(ip, net), 'name': _fg(info.get('name')), 'port': 8000, 'version': 1, 'type': 4}
+async def _fa(ip, command):
  data = b'' if command is None else json.dumps(command).encode()
  verb = 'GET /meterInfo' if command is None else 'POST /meterControl'
  header = '{} HTTP/1.0\r\nHost: {}:8000\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n'
@@ -77,34 +77,34 @@ async def _eW(ip, command):
  finally:
   writer.close()
   await writer.wait_closed()
-async def _eT(ip, command=None, ms=1000):
+async def _eX(ip, command=None, ms=1000):
  if hasattr(asyncio, 'wait_for_ms'):
-  return await asyncio.wait_for_ms(_eW(ip, command), ms)
- return await asyncio.wait_for(_eW(ip, command), ms / 1000)
-def _ey(code):
+  return await asyncio.wait_for_ms(_fa(ip, command), ms)
+ return await asyncio.wait_for(_fa(ip, command), ms / 1000)
+def _eC(code):
  return {'process': False, 'error': code}
 class _aN:
- _dy = _cZ
+ _dA = _db
  def __init__(self, wifi, setting):
   self.wifi = wifi
   self.setting = setting
-  self._dS = False
-  self._fi = None
-  self._dm = False
-  self._cv = None
+  self._dV = False
+  self._fm = None
+  self._do = False
+  self._cx = None
   self._results = []
-  self._cz = {}
-  self._eZ = set()
-  self._eU = None
-  self._do = _now()
-  self._dl = {}
+  self._cB = {}
+  self._fd = set()
+  self._eY = None
+  self._dq = _now()
+  self._dn = {}
   self.modes = {}
- def _dk(self):
+ def _dm(self):
   if not self.wifi.isConnected():
    raise OSError()
   return self.wifi.wlan_sta.ifconfig()[:2]
  def _ip(self, link):
-  return self._cz.get(link.get('uid'), link.get('ip', ''))
+  return self._cB.get(link.get('uid'), link.get('ip', ''))
  def config(self):
   rows = []
   for i in range(1, 11):
@@ -116,34 +116,34 @@ class _aN:
   return {'count': int(self.setting.config['in,EVSE-NUMBER']), 'stations': rows}
  async def search(self, manual=None):
   if manual is not None:
-   if self._dm:
+   if self._do:
     return {'stations': [], 'error': 'busy'}
-   self._dm = True
+   self._do = True
    try:
     return await self._discover(manual)
    finally:
-    self._dm = False
-  if self._fi is not None:
-   done, result = self._fi
+    self._do = False
+  if self._fm is not None:
+   done, result = self._fm
    await done.wait()
    return result
   done, result = (asyncio.Event(), {})
-  self._fi = (done, result)
+  self._fm = (done, result)
   try:
    result.update(await self._discover(None))
    return result
   finally:
-   self._fi = None
+   self._fm = None
    if not result:
     result.update({'stations': [], 'error': 'offline'})
    done.set()
  async def _discover(self, manual):
   try:
-   net = self._dk()
+   net = self._dm()
    if manual is not None:
-    ip = _ez(manual.get('ip'), net)
+    ip = _eD(manual.get('ip'), net)
     try:
-     info = _dp(await _eT(ip), ip, net)
+     info = _dr(await _eX(ip), ip, net)
      return {'stations': [info]}
     except Exception:
      return {'stations': [], 'error': 'not_found'}
@@ -151,166 +151,166 @@ class _aN:
    found = []
    for item in await discover(net[0], net[1]):
     try:
-     found.append(_dp(item, item['ip'], net))
+     found.append(_dr(item, item['ip'], net))
     except (KeyError, ValueError):
      pass
    self._results = found
-   self._cv = _now()
+   self._cx = _now()
    return {'stations': found}
   except ValueError:
    return {'stations': [], 'error': 'invalid'}
   except Exception:
    return {'stations': [], 'error': 'offline'}
  async def save(self, body):
-  if self._dS:
-   return _ey('busy')
-  self._dS = True
+  if self._dV:
+   return _eC('busy')
+  self._dV = True
   try:
-   return await self._fh(body)
+   return await self._fl(body)
   except (ValueError, KeyError, TypeError, AttributeError):
-   return _ey('invalid')
+   return _eC('invalid')
   except OSError:
-   return _ey('offline')
+   return _eC('offline')
   finally:
-   self._dS = False
- async def _fh(self, body):
+   self._dV = False
+ async def _fl(self, body):
   count, rows = (body['count'], body['stations'])
   if type(count) is not int or not 0 <= count <= 10 or (not isinstance(rows, list)) or (len(rows) != count):
-   return _ey('invalid')
+   return _eC('invalid')
   old = self.setting.links
-  rev = self.setting._dF
+  rev = self.setting._dH
   known = {link.get('uid'): link for link in old.values() if link.get('uid')}
-  links, _dr, checks = ({}, [], [])
+  links, _dt, checks = ({}, [], [])
   used, addresses = (set(), set())
   for i, row in enumerate(rows, 1):
    mode, amps = (row['mode'], row['amps'])
    if mode not in ('wifi', 'rs485') or type(amps) is not int or (not (amps == 0 or 6 <= amps <= (80 if mode == 'wifi' else 99))):
-    return _ey('invalid')
-   _dr.append(amps)
+    return _eC('invalid')
+   _dt.append(amps)
    if mode == 'rs485':
     continue
    uid, ip = (row['uid'], row['ip'])
    if uid in used or ip in addresses:
-    return _ey('duplicate')
+    return _eC('duplicate')
    used.add(uid)
    addresses.add(ip)
-   _fw = known.get(uid, {})
-   key = row.get('key') or _fw.get('key')
+   _fA = known.get(uid, {})
+   key = row.get('key') or _fA.get('key')
    if not isinstance(key, str):
-    return _ey('auth')
-   link = {'uid': uid, 'ip': ip, 'key': key.lower(), 'name': _fc(row['name'])}
+    return _eC('auth')
+   link = {'uid': uid, 'ip': ip, 'key': key.lower(), 'name': _fg(row['name'])}
    links[i] = link
    if link != old.get(i):
-    _ez(ip, self._dk())
+    _eD(ip, self._dm())
     checks.append((ip, Client(uid, link['key'])))
   for ip, client in checks:
    try:
     request = client.request()
-    client.verify(request, await _eT(ip, request))
+    client.verify(request, await _eX(ip, request))
    except Exception:
-    return _ey('auth')
-  if rev != self.setting._dF:
-   return _ey('busy')
-  _cO = int(self.setting.config['in,EVSE-NUMBER'])
+    return _eC('auth')
+  if rev != self.setting._dH:
+   return _eC('busy')
+  _cQ = int(self.setting.config['in,EVSE-NUMBER'])
   removed = {}
   for i, link in old.items():
    if i > count and link.get('uid') not in used:
     links[i] = link
-   if i <= _cO and link.get('uid') not in used:
+   if i <= _cQ and link.get('uid') not in used:
     removed[i] = link
   try:
-   self.setting._cS(_dr, links)
+   self.setting._cU(_dt, links)
   except OSError:
-   return _ey('save')
+   return _eC('save')
   for ip, client in checks:
-   self._cz[client.uid] = ip
-  self._eZ.clear()
+   self._cB[client.uid] = ip
+  self._fd.clear()
   if removed:
-   self._eU = _now()
-   await self._ex(removed, self._fl, self.setting._dF)
-  self._cz = {uid: ip for uid, ip in self._cz.items() if uid in used}
+   self._eY = _now()
+   await self._eB(removed, self._fp, self.setting._dH)
+  self._cB = {uid: ip for uid, ip in self._cB.items() if uid in used}
   return {'process': True}
  def holding(self):
-  if self._eU is not None:
-   if 0 <= _age(self._eU) < _cZ + _aL:
+  if self._eY is not None:
+   if 0 <= _age(self._eY) < _db + _aL:
     return True
-   self._eU = None
+   self._eY = None
   return False
- async def _fl(self, i, link):
-  ip = _ez(self._ip(link), self._dk())
+ async def _fp(self, i, link):
+  ip = _eD(self._ip(link), self._dm())
   client = Client(link['uid'], link['key'])
   request = client.request()
-  nonce, _ = client.verify(request, await _eT(ip, request))
+  nonce, _ = client.verify(request, await _eX(ip, request))
   request = client.request(0, nonce)
-  client.verify(request, await _eT(ip, request))
+  client.verify(request, await _eX(ip, request))
   return True
  async def _read(self, i, link):
-  net = self._dk()
+  net = self._dm()
   uid = link['uid']
   ip = self._ip(link)
-  if uid in self._eZ and self._cv is not None and (0 <= _age(self._cv) < 20000):
+  if uid in self._fd and self._cx is not None and (0 <= _age(self._cx) < 20000):
    for info in self._results:
     if info['uid'] == uid:
      ip = info['ip']
      break
-  _ez(ip, net)
+  _eD(ip, net)
   client = Client(uid, link['key'])
   body = client.request()
   started = _now()
   try:
-   reply = await _eT(ip, body)
+   reply = await _eX(ip, body)
   except (OSError, asyncio.TimeoutError):
-   if not 0 <= _age(self._do) < 1100:
+   if not 0 <= _age(self._dq) < 1100:
     raise
    body = client.request()
    started = _now()
-   reply = await _eT(ip, body)
+   reply = await _eX(ip, body)
   nonce, state = client.verify(body, reply)
-  self._cz[uid] = ip
-  online, configured, _ef, _ek = state
-  if not online or _ek not in (1, 2, 3, 4):
+  self._cB[uid] = ip
+  online, configured, _ei, _en = state
+  if not online or _en not in (1, 2, 3, 4):
    return None
-  self._dl[i] = (started, ip, client, nonce)
+  self._dn[i] = (started, ip, client, nonce)
   if client.mode:
    self.modes[i] = client.mode
-  return (configured, _ef, 3 if _ek == 4 else _ek)
- async def _eC(self, i, limit):
-  amps, source = limit
-  started, ip, client, nonce = self._dl.pop(i)
+  return (configured, _ei, 3 if _en == 4 else _en)
+ async def _eG(self, i, limit):
+  amps, source, free = limit
+  started, ip, client, nonce = self._dn.pop(i)
   if not 0 <= _age(started) < _aL:
    return None
-  _ez(ip, self._dk())
-  body = client.request(amps, nonce, source)
-  _, state = client.verify(body, await _eT(ip, body, 1500))
+  _eD(ip, self._dm())
+  body = client.request(amps, nonce, source, free)
+  _, state = client.verify(body, await _eX(ip, body, 1500))
   if not state[0] or state[3] not in (1, 2, 3, 4):
    return None
-  return client.telemetry if client._dt else True
- async def _ex(self, jobs, action, _dF):
+  return client.telemetry if client._dv else True
+ async def _eB(self, jobs, action, _dH):
   todo = list(jobs)
   results = {}
-  start = self._do = _now()
-  async def _eN():
-   while todo and 0 <= _age(start) < 1100 and (_dF == self.setting._dF):
+  start = self._dq = _now()
+  async def _eR():
+   while todo and 0 <= _age(start) < 1100 and (_dH == self.setting._dH):
     i = todo.pop(0)
     try:
      results[i] = await action(i, jobs[i])
     except Exception:
      results[i] = None
   if len(todo) > 1 and hasattr(asyncio, 'gather'):
-   await asyncio.gather(*(_eN() for _ in range(min(3, len(todo)))))
+   await asyncio.gather(*(_eR() for _ in range(min(3, len(todo)))))
   else:
-   await _eN()
+   await _eR()
   return results
- async def _dD(self, jobs, _dF):
-  self._dl = {}
+ async def _dF(self, jobs, _dH):
+  self._dn = {}
   self.modes = {}
-  result = await self._ex(jobs, self._read, _dF)
-  self._eZ = {link.get('uid') for i, link in jobs.items() if result.get(i) is None}
-  if self._eZ:
-   if self._fi is None and (self._cv is None or not 0 <= _age(self._cv) < 15000):
+  result = await self._eB(jobs, self._read, _dH)
+  self._fd = {link.get('uid') for i, link in jobs.items() if result.get(i) is None}
+  if self._fd:
+   if self._fm is None and (self._cx is None or not 0 <= _age(self._cx) < 15000):
     self._results = []
-    self._cv = _now()
+    self._cx = _now()
     asyncio.create_task(self.search())
   return result
- async def _cY(self, _dr, _dF):
-  return await self._ex(_dr, self._eC, _dF)
+ async def _da(self, _dt, _dH):
+  return await self._eB(_dt, self._eG, _dH)
