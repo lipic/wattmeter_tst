@@ -446,6 +446,9 @@ class Evse:
    else:
     branch = 'UP-BLOCKED'
    self._au = 0
+  if _cG == 'GRID' and delta >= 6 > self._E and (not self._ad) and (self._y == 0) and (not self._dU[0]) and self._e(numbers):
+   self._E = 6
+   branch = 'UP-START'
   if self._au >= 3:
    self._au = 0
   if self._aX >= 30:
