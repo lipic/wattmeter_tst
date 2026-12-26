@@ -14,8 +14,8 @@ except ImportError:
   return int(time.monotonic() * 1000)
  def ticks_diff(a, b):
   return a - b
-_eB = b'VILMIO-METER/1?'
-_eC = b'VILMIO-METER/1 '
+_ez = b'VILMIO-METER/1?'
+_eA = b'VILMIO-METER/1 '
 def _fl(ip):
  if not isinstance(ip, str) or not 7 <= len(ip) <= 15:
   raise ValueError()
@@ -35,7 +35,7 @@ def local_ip(ip):
   return n >> 24 == 10 or n >> 20 == 2753 or n >> 16 == 49320
  except ValueError:
   return False
-def _dn(wifi):
+def _dk(wifi):
  if not wifi.isConnected():
   raise OSError()
  ip, mask = wifi.wlan_sta.ifconfig()[:2]
@@ -48,13 +48,13 @@ def _dn(wifi):
 def _ft(ip, net):
  own, first, last = net
  return ip != own and local_ip(ip) and (first < _fl(ip) < last)
-def _cA(uid):
+def _cy(uid):
  return isinstance(uid, str) and 4 <= len(uid) <= 22 and (uid == uid.strip()) and all((ord(c) >= 32 and ord(c) != 127 for c in uid))
 async def respond(wifi, setting, wattmeter):
  while True:
   sock = None
   try:
-   net = _dn(wifi)
+   net = _dk(wifi)
    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
    sock.setblocking(False)
    sock.bind(('0.0.0.0', 48801))
@@ -66,15 +66,15 @@ async def respond(wifi, setting, wattmeter):
      if poller.poll(0):
       break
     else:
-     if _dn(wifi) != net:
+     if _dk(wifi) != net:
       break
      continue
-    data, peer = sock.recvfrom(len(_eB) + 1)
-    if not data or _dn(wifi) != net:
+    data, peer = sock.recvfrom(len(_ez) + 1)
+    if not data or _dk(wifi) != net:
      break
     uid = setting.config.get('ID')
-    if data == _eB and _ft(peer[0], net) and _cA(uid):
-     sock.sendto(_eC + uid.encode(), peer)
+    if data == _ez and _ft(peer[0], net) and _cy(uid):
+     sock.sendto(_eA + uid.encode(), peer)
   except (OSError, ValueError, MemoryError):
    pass
   finally:
@@ -82,7 +82,7 @@ async def respond(wifi, setting, wattmeter):
     sock.close()
   await sleep_ms(1000)
 async def discover(wifi):
- net = _dn(wifi)
+ net = _dk(wifi)
  dest = '.'.join((str(n) for n in net[2].to_bytes(4, 'big')))
  found = {}
  sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -100,23 +100,23 @@ async def discover(wifi):
    if elapsed >= 1400:
     break
    if sent < 2 and elapsed >= sent * (1400 // 2):
-    sock.sendto(_eB, (dest, 48801))
+    sock.sendto(_ez, (dest, 48801))
     sent += 1
    if poller.poll(0):
     data, (ip, port) = sock.recvfrom(112)
     if not data:
      break
-    if port == 48801 and data.startswith(_eC) and _ft(ip, net):
+    if port == 48801 and data.startswith(_eA) and _ft(ip, net):
      try:
-      uid = data[len(_eC):].decode()
+      uid = data[len(_eA):].decode()
      except ValueError:
       uid = None
-     if _cA(uid) and ip not in found.values() and (uid not in found):
+     if _cy(uid) and ip not in found.values() and (uid not in found):
       found[uid] = ip
    await sleep_ms(25)
  finally:
   sock.close()
- if _dn(wifi) != net:
+ if _dk(wifi) != net:
   raise OSError()
  return [{'id': uid, 'ip': ip} for uid, ip in found.items()]
 async def _fk(ip, path, limit):
@@ -147,7 +147,7 @@ async def _fk(ip, path, limit):
   writer.close()
   await writer.wait_closed()
 async def _get(wifi, ip, path, limit):
- if not _ft(ip, _dn(wifi)):
+ if not _ft(ip, _dk(wifi)):
   raise ValueError()
  try:
   if hasattr(asyncio, 'wait_for_ms'):
@@ -155,21 +155,21 @@ async def _get(wifi, ip, path, limit):
   return await asyncio.wait_for(_fk(ip, path, limit), 1400 / 1000)
  except (asyncio.TimeoutError, ValueError, TypeError):
   raise OSError()
-async def _dA(wifi, ip):
+async def _dw(wifi, ip):
  info = await _get(wifi, ip, 'getEspID', 256)
  value = info.get('ID')
  if info.get('IP') == ip and isinstance(value, str):
   parts = value.split(':', 1)
   if len(parts) == 2 and parts[0].strip().lower() in ('wattmeter', 'iotmeter'):
    uid = parts[1].strip()
-   if _cA(uid):
+   if _cy(uid):
     return {'id': uid, 'ip': ip}
  raise OSError()
 async def measure(wifi, meter):
  try:
   data = await _get(wifi, meter['ip'], 'updateData?meter=1', 4096)
   uid = data.get('ID')
-  if type(uid) not in (str, int) or not _cA(meter['id']) or str(uid) != meter['id']:
+  if type(uid) not in (str, int) or not _cy(meter['id']) or str(uid) != meter['id']:
    return None
   _fN = 0
   for key in ('P1', 'P2', 'P3'):

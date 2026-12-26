@@ -4,7 +4,7 @@ from umodbus.modbus import ModbusTCP
 import ujson as json
 from gc import collect
 collect()
-class _T:
+class _R:
  def __init__(self, wattmeter_data, setting_data, wifi, port=502, ip='0.0.0.0', debug=False):
   self.port = port
   self.wifi = wifi
@@ -13,29 +13,29 @@ class _T:
   self.debug = debug
   self.server = None
   self.client = None
-  self._eU = ulogging.getLogger(__name__)
+  self._eT = ulogging.getLogger(__name__)
   if debug:
-   self._eU.setLevel(ulogging.DEBUG)
+   self._eT.setLevel(ulogging.DEBUG)
   else:
-   self._eU.setLevel(ulogging.INFO)
-  self._Y()
+   self._eT.setLevel(ulogging.INFO)
+  self._W()
   collect()
   with open('main/registers.json', 'r') as file:
-   _t = json.load(file)
+   _s = json.load(file)
   collect()
-  self.client.setup_registers(registers=_t, use_default_vals=True)
-  _bv = float(setting_data['txt,ACTUAL SW VERSION'])
-  self._cc = '{}'.format(int(_bv * 1000))
-  _aC = hex(int(self._cc[2:], 10)).replace('0x', '')
-  self._cc = int('{}{}'.format(int(_bv * 10), _aC), 16)
-  _cW = ('00000' + str(setting_data['ID']))[-5:]
-  _cn = ['{:02x}'.format(ord('0'))]
-  for i in _cW:
-   _cn.append('{:02x}'.format(ord(i) & 255))
-  self._aE = list()
+  self.client.setup_registers(registers=_s, use_default_vals=True)
+  _bu = float(setting_data['txt,ACTUAL SW VERSION'])
+  self._cb = '{}'.format(int(_bu * 1000))
+  _aA = hex(int(self._cb[2:], 10)).replace('0x', '')
+  self._cb = int('{}{}'.format(int(_bu * 10), _aA), 16)
+  _cS = ('00000' + str(setting_data['ID']))[-5:]
+  _cm = ['{:02x}'.format(ord('0'))]
+  for i in _cS:
+   _cm.append('{:02x}'.format(ord(i) & 255))
+  self._aC = list()
   for i in range(0, 6, 2):
-   self._aE.append('0x{}{}'.format(_cn[i], _cn[i + 1]))
- def _Y(self):
+   self._aC.append('0x{}{}'.format(_cm[i], _cm[i + 1]))
+ def _W(self):
   try:
    if self.client is None:
     self.client = ModbusTCP()
@@ -43,36 +43,36 @@ class _T:
     self.client.bind(local_ip=self.ip, local_port=self.port)
    return True
   except Exception as e:
-   self._eU.error('modbus bind: {}'.format(e))
+   self._eT.error('modbus bind: {}'.format(e))
    return False
  async def run(self):
-  self._u()
+  self._t()
   while True:
-   self._k()
+   self._j()
    if self.wifi.isConnected():
     try:
-     self._D()
+     self._C()
      self.client.process()
     except Exception as e:
-     self._eU.error(e)
-     self._Y()
+     self._eT.error(e)
+     self._W()
    await asyncio.sleep(0.4)
- def _D(self):
+ def _C(self):
   try:
    sock = self.client._itf._client_sock
    if sock is not None:
     sock.settimeout(0)
   except Exception:
    pass
- def _u(self):
+ def _t(self):
   self.client.set_hreg(11, [1648])
   self.client.set_hreg(770, [4126])
-  self.client.set_hreg(772, [self._cc])
+  self.client.set_hreg(772, [self._cb])
   self.client.set_hreg(4098, [4])
-  self.client.set_hreg(20480, [18799, 29805, 25972, 25970, int(self._aE[0], 16), int(self._aE[1], 16), int(self._aE[2], 16)])
+  self.client.set_hreg(20480, [18799, 29805, 25972, 25970, int(self._aC[0], 16), int(self._aC[1], 16), int(self._aC[2], 16)])
   self.client.set_hreg(40960, [7])
   self.client.set_hreg(41216, [1])
- def _k(self):
+ def _j(self):
   self.client.set_hreg(0, [self.data['U2'] * 10, 0])
   self.client.set_hreg(2, [self.data['U2'] * 10, 0])
   self.client.set_hreg(4, [self.data['U3'] * 10, 0])
@@ -91,10 +91,10 @@ class _T:
   _fJ = (p1 + p2 + p3) * 10
   self.client.set_hreg(40, [_fJ & 65535, _fJ >> 16 & 65535])
   self.client.set_hreg(51, [500])
-  _bZ = int((self.data['E1tP'] + self.data['E2tP'] + self.data['E3tP']) / 10)
-  self.client.set_hreg(52, [_bZ & 65535, _bZ >> 16 & 65535])
-  _bY = int((self.data['E1tN'] + self.data['E2tN'] + self.data['E3tN']) / 10)
-  self.client.set_hreg(78, [_bY & 65535, _bY >> 16 & 65535])
+  _bY = int((self.data['E1tP'] + self.data['E2tP'] + self.data['E3tP']) / 10)
+  self.client.set_hreg(52, [_bY & 65535, _bY >> 16 & 65535])
+  _bX = int((self.data['E1tN'] + self.data['E2tN'] + self.data['E3tN']) / 10)
+  self.client.set_hreg(78, [_bX & 65535, _bX >> 16 & 65535])
   self.client.set_hreg(64, [int(self.data['E1tP'] / 10) & 65535, int(self.data['E1tP'] / 10) >> 16 & 65535])
   self.client.set_hreg(66, [int(self.data['E2tP'] / 10) & 65535, int(self.data['E2tP'] / 10) >> 16 & 65535])
   self.client.set_hreg(68, [int(self.data['E3tP'] / 10) & 65535, int(self.data['E3tP'] / 10) >> 16 & 65535])

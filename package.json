@@ -4,11 +4,14 @@
     ["evseComInterface.mpy", "github:lipic/wattmeter_tst/mpy/evseComInterface.mpy"],
     ["evse_auth.mpy", "github:lipic/wattmeter_tst/mpy/evse_auth.mpy"],
     ["evse_discovery.mpy", "github:lipic/wattmeter_tst/mpy/evse_discovery.mpy"],
+    ["evse_pair.mpy", "github:lipic/wattmeter_tst/mpy/evse_pair.mpy"],
     ["evse_rs485.mpy", "github:lipic/wattmeter_tst/mpy/evse_rs485.mpy"],
     ["evse_wifi.mpy", "github:lipic/wattmeter_tst/mpy/evse_wifi.mpy"],
     ["home.mpy", "github:lipic/wattmeter_tst/mpy/home.mpy"],
+    ["home_edit.mpy", "github:lipic/wattmeter_tst/mpy/home_edit.mpy"],
     ["meter_lan.mpy", "github:lipic/wattmeter_tst/mpy/meter_lan.mpy"],
     ["modbus_tcp.mpy", "github:lipic/wattmeter_tst/mpy/modbus_tcp.mpy"],
+    ["ondemand.mpy", "github:lipic/wattmeter_tst/mpy/ondemand.mpy"],
     ["registers.json", "github:lipic/wattmeter_tst/mpy/registers.json"],
     ["taskHandler.mpy", "github:lipic/wattmeter_tst/mpy/taskHandler.mpy"],
     ["template/datatable_html.mpy", "github:lipic/wattmeter_tst/mpy/template/datatable_html.mpy"],
@@ -18,6 +21,7 @@
     ["template/powerChart_html.mpy", "github:lipic/wattmeter_tst/mpy/template/powerChart_html.mpy"],
     ["template/settings_html.mpy", "github:lipic/wattmeter_tst/mpy/template/settings_html.mpy"],
     ["wattmeter.mpy", "github:lipic/wattmeter_tst/mpy/wattmeter.mpy"],
+    ["web_rare.mpy", "github:lipic/wattmeter_tst/mpy/web_rare.mpy"],
     ["webServerApp.mpy", "github:lipic/wattmeter_tst/mpy/webServerApp.mpy"],
     ["__config__.mpy", "github:lipic/wattmeter_tst/mpy/__config__.mpy"]
   ]

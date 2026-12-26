@@ -13,9 +13,9 @@ except ImportError:
   return int(time.monotonic() * 1000)
  def ticks_diff(a, b):
   return a - b
-_bN = b'VILMIO-EVSE/1?'
-_bk = b'VILMIO-EVSE/1 4 8000 '
-_dh = b'_vilmio-evse._tcp.local'
+_bM = b'VILMIO-EVSE/1?'
+_bj = b'VILMIO-EVSE/1 4 8000 '
+_dd = b'_vilmio-evse._tcp.local'
 _fg = ('224.0.0.251', 5353)
 _PTR = b'V1\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x0c_vilmio-evse\x04_tcp\x05local\x00\x00\x0c\x00\x01'
 def _fl(ip):
@@ -66,8 +66,8 @@ def _fp(data, ip):
   return None
  pos = 12
  if qd:
-  _dI, pos = _fq(data, pos)
-  if _dI != _dh or data[pos:pos + 4] != _PTR[-4:]:
+  _dE, pos = _fq(data, pos)
+  if _dE != _dd or data[pos:pos + 4] != _PTR[-4:]:
    return None
   pos += 4
  instance = None
@@ -82,9 +82,9 @@ def _fp(data, ip):
   if end > len(data):
    return None
   if ttl and cls & 32767 == 1:
-   if kind == 12 and _fI == _dh:
+   if kind == 12 and _fI == _dd:
     instance, tail = _fq(data, pos)
-    if tail != end or not instance.endswith(b'.' + _dh):
+    if tail != end or not instance.endswith(b'.' + _dd):
      return None
    elif kind == 33 and length > 6 and (struct.unpack_from('>H', data, pos + 4)[0] == 8000):
     host, tail = _fq(data, pos + 6)
@@ -103,10 +103,10 @@ def _fp(data, ip):
  if txt.get(b'version') == b'1' and txt.get(b'type') == b'4':
   return (txt.get(b'uid', b''), txt.get(b'name', b''))
  return None
-def _dZ(data, peer):
+def _dW(data, peer):
  ip, port = peer
- if port == 48800 and data.startswith(_bk):
-  addr, uid, name = data[len(_bk):].split(b' ', 2)
+ if port == 48800 and data.startswith(_bj):
+  addr, uid, name = data[len(_bj):].split(b' ', 2)
   if addr != ip.encode():
    return None
  elif port == _fg[1]:
@@ -145,17 +145,17 @@ async def discover(ip, mask):
    pass
   udp = (broadcast, 48800)
   limited = ('255.255.255.255', 48800)
-  _er = ((0, _bN, udp), (175, _PTR, _fg), (500, _bN, limited), (800, _bN, udp), (975, _PTR, _fg))
-  _dO = False
+  _ep = ((0, _bM, udp), (175, _PTR, _fg), (500, _bM, limited), (800, _bM, udp), (975, _PTR, _fg))
+  _dK = False
   start = ticks_ms()
   sent = 0
   while len(stations) < 16:
    elapsed = ticks_diff(ticks_ms(), start)
    if elapsed >= 1600:
     break
-   if sent < len(_er) and elapsed >= _er[sent][0]:
-    _, query, dest = _er[sent]
-    if dest != limited or not _dO:
+   if sent < len(_ep) and elapsed >= _ep[sent][0]:
+    _, query, dest = _ep[sent]
+    if dest != limited or not _dK:
      try:
       sock.sendto(query, dest)
      except OSError:
@@ -166,19 +166,19 @@ async def discover(ip, mask):
     if not ready or not ready[0][1] & select.POLLIN:
      break
     try:
-     data, peer = sock.recvfrom(1024)
+     data, peer = sock.recvfrom(512)
     except OSError:
      break
     if not data:
      return list(stations.values())
     if peer[0] != ip and net < _fl(peer[0]) < last:
      try:
-      station = _dZ(data, peer)
+      station = _dW(data, peer)
      except (IndexError, ValueError):
       continue
      if station:
       if peer[1] == 48800:
-       _dO = True
+       _dK = True
       stations[station['uid']] = station
       if len(stations) == 16:
        break
