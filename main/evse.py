@@ -4,17 +4,17 @@ from gc import collect
 import ulogging
 from main.evse_rs485 import _au
 collect()
-_eZ = (0, 0, 0, False, 0, 0, 0, False, 0)
+_fb = (0, 0, 0, False, 0, 0, 0, False, 0)
 class Evse:
  def __init__(self, wattmeter, evse, __config__, wifi=None):
   self._ap = evse
   self._bW = _cr()
   self.setting = __config__
   self.wattmeter = wattmeter
-  self._fx = wifi
+  self._fA = wifi
   self._cz = None
   self.mark = None
-  self._eJ = _au()
+  self._eL = _au()
   self._bC = 0
   self._ag = False
   self._aZ = 0
@@ -31,71 +31,71 @@ class Evse:
   self._ay = False
   self._p = None
   self._am = None
-  self._eC = {}
+  self._eE = {}
   self._W = None
   self._M = 'balance'
-  self._dU = _eZ
-  self._dT = {}
-  self._eB = 0
+  self._dW = _fb
+  self._dV = {}
+  self._eD = 0
   self._V = None
   self._cv = 0
-  self._dS = (0, '')
-  self._ez = {}
+  self._dU = (0, '')
+  self._eB = {}
   self._dj = None
-  self._eA = None
-  self._eP = ulogging.getLogger('Evse')
+  self._eC = None
+  self._eR = ulogging.getLogger('Evse')
   if int(self.setting.config['sw,TESTING SOFTWARE']) == 1:
-   self._eP.setLevel(ulogging.DEBUG)
+   self._eR.setLevel(ulogging.DEBUG)
   else:
-   self._eP.setLevel(ulogging.INFO)
+   self._eR.setLevel(ulogging.INFO)
  def stations(self):
   if self._cz is None:
    from main.evse_wifi import _aO
-   self._cz = _aO(self._fx, self.setting)
+   self._cz = _aO(self._fA, self.setting)
    if self.mark is not None:
     self._cz.mark = self.mark
   return self._cz
  def snapshot(self):
   data = {k: v[:] if isinstance(v, list) else v for k, v in self._bW.data.items()}
-  data['EVSE_RS485'] = self._eJ.snapshot(self.setting.links)
+  data['EVSE_RS485'] = self._eL.snapshot(self.setting.links)
   if self._am is not None:
    age = time.ticks_diff(time.ticks_ms(), self._am)
-   if self.setting._dJ != self._p or not 0 <= age < self._cz._dC:
+   if self.setting._dL != self._p or not 0 <= age < self._cz._dD:
     data['EVSE_TELEMETRY'] = [None] * data['NUMBER_OF_EVSE']
   errors = data['EV_COMM_ERR']
   data['EVSE_MISSED'] = errors[:]
-  if self.setting._dJ == self._W:
-   for number, seen in self._eC.items():
+  if self.setting._dL == self._W:
+   for number, seen in self._eE.items():
     i = number - 1
-    if i < len(errors) and errors[i] and (seen[0] < 3) and (0 <= time.ticks_diff(time.ticks_ms(), seen[1]) < self._cz._dC):
+    if i < len(errors) and errors[i] and (seen[0] < 3) and (0 <= time.ticks_diff(time.ticks_ms(), seen[1]) < self._cz._dD):
      errors[i] = 0
      data['ACTUAL_CONFIG_CURRENT'][i] = seen[2]
      data['ACTUAL_OUTPUT_CURRENT'][i] = seen[3]
      data['EV_STATE'][i] = seen[4]
      data['EVSE_TELEMETRY'][i] = seen[5]
   return data
- def _bP(self, wifi, _dJ):
-  if _dJ != self._W:
-   self._eC = {}
-   self._W = _dJ
+ def _bP(self, wifi, _dL):
+  if _dL != self._W:
+   self._eE = {}
+   self._W = _dL
   data = self._bW.data
   for number in wifi:
    i = number - 1
    if data['EV_COMM_ERR'][i]:
-    if number in self._eC:
-     seen = self._eC[number]
-     self._eC[number] = (min(3, seen[0] + 1),) + seen[1:]
+    if number in self._eE:
+     seen = self._eE[number]
+     self._eE[number] = (min(3, seen[0] + 1),) + seen[1:]
    else:
-    self._eC[number] = (0, time.ticks_ms(), data['ACTUAL_CONFIG_CURRENT'][i], data['ACTUAL_OUTPUT_CURRENT'][i], data['EV_STATE'][i], data['EVSE_TELEMETRY'][i])
+    self._eE[number] = (0, time.ticks_ms(), data['ACTUAL_CONFIG_CURRENT'][i], data['ACTUAL_OUTPUT_CURRENT'][i], data['EV_STATE'][i], data['EVSE_TELEMETRY'][i])
  async def evse_handler(self):
   self._bC = 0
   self._a()
   count = int(self.setting.config['in,EVSE-NUMBER'])
-  _dJ = self.setting._dJ
+  _dL = self.setting._dL
   status = ['FAILED_READ'] * count
   wifi = {}
   self._bW.resize(count)
-  self._eJ.resize(count, self.setting.links)
+  self._eL.resize(count, self.setting.links)
   for i in range(count):
    if i + 1 in self.setting.links:
     wifi[i + 1] = self.setting.links[i + 1]
@@ -105,75 +105,75 @@ class Evse:
     status[i] = await self._N(1000, 3, _id=i + 1)
    except Exception as e:
     pass
-   _eq = self._bW.data['EV_STATE'][i] if status[i] == 'SUCCESS_READ' else None
-   self._eJ._ek(i + 1, _eq)
+   _es = self._bW.data['EV_STATE'][i] if status[i] == 'SUCCESS_READ' else None
+   self._eL._em(i + 1, _es)
   _da = False
   if wifi:
    _bd = time.ticks_ms()
-   _dI = await self.stations()._dH(wifi, _dJ)
+   _dK = await self.stations()._dJ(wifi, _dL)
    for number in wifi:
-    if _dI.get(number) is None:
+    if _dK.get(number) is None:
      self._bW.failed(number, True)
      _da = True
     else:
-     self._bW.received(number, _dI[number])
+     self._bW.received(number, _dK[number])
      status[number - 1] = 'SUCCESS_READ'
-  if _dJ != self.setting._dJ:
+  if _dL != self.setting._dL:
    self._B()
    return 'EVSE config changed'
   modes = self._cz.modes if wifi else {}
   if _da:
    for number in wifi:
-    if number not in modes and number in self._dT:
-     modes[number] = self._dT[number]
-  if modes != self._dT:
-   self._dT = dict(modes)
+    if number not in modes and number in self._dV:
+     modes[number] = self._dV[number]
+  if modes != self._dV:
+   self._dV = dict(modes)
    self._B()
   fast = [i for i in range(count) if modes.get(i + 1) == 'fast']
   eco = [i for i in range(count) if modes.get(i + 1, 'eco') == 'eco']
   _O = self.setting.config['sw,ENABLE CHARGING'] == '1'
-  _dy = self.setting.config['sw,WHEN AC IN: CHARGING'] == '1' and int(self.setting.config['chargeMode']) == 0
+  _dz = self.setting.config['sw,WHEN AC IN: CHARGING'] == '1' and int(self.setting.config['chargeMode']) == 0
   _cE = self.setting.config['sw,ENABLE BALANCING'] == '1'
-  _cT = _dy or _cE
+  _cT = _dz or _cE
   _ba = _O and (_cT or bool(fast))
   hold = self._cz is not None and self._cz.holding()
   _cg = bool(wifi) and (self._ay or any((s != 'SUCCESS_READ' for s in status)))
-  if _cg and count == 1 and (status[0] == 'SUCCESS_READ') and (not hold) and (self._eB >= 2) and self._F():
+  if _cg and count == 1 and (status[0] == 'SUCCESS_READ') and (not hold) and (self._eD >= 2) and self._F():
    _cg = False
-  _dF = self.wattmeter._bX() and (not (_ba and _cg)) and (not hold)
-  self._eB = self._eB + 1 if _cg else 0
-  _eM = _ba and _cg and (not hold) and (self._eB <= 2) and (self._eA is not None) and (self._V == _dJ) and self.wattmeter._bX() and (not self._aR())
-  if _eM:
+  _dH = self.wattmeter._bX() and (not (_ba and _cg)) and (not hold)
+  self._eD = self._eD + 1 if _cg else 0
+  _eO = _ba and _cg and (not hold) and (self._eD <= 2) and (self._eC is not None) and (self._V == _dL) and self.wattmeter._bX() and (not self._aR())
+  if _eO:
    current = 0
-  elif _dF:
+  elif _dH:
    if self._aQ:
     self._aQ = False
-    _en = self._x(eco, fast)
+    _ep = self._x(eco, fast)
    current = self._s(eco)
-   self._ez = {'BALANCE': self._bm(eco)}
+   self._eB = {'BALANCE': self._bm(eco)}
   else:
    if not self._aQ:
     self._aQ = True
    if hold or not _cg or (not self._F()):
     self._B()
-   self._ez = {}
+   self._eB = {}
    current = 0
   _Y = int(self.setting.config['in,AC-IN-MAX-CURRENT-FROM-GRID-A'])
   if _Y > current:
    _Y = current
   _aW = None
   _cc = None
-  if _eM:
+  if _eO:
    pass
-  elif _ba and (not _dF):
+  elif _ba and (not _dH):
    _aW = [0] * self._bW.data['NUMBER_OF_EVSE']
   elif _O:
    if fast:
-    self._eD()
+    self._eF()
     _cc = self._c(self._s(fast, True), fast)
-    self._ez['FAST'] = self._bm(fast)
-    self._eD()
-   if _dy:
+    self._eB['FAST'] = self._bm(fast)
+    self._eF()
+   if _dz:
     if self.wattmeter._bW.data['A'] != 1:
      _Y = 0
     _aW = self._c(_Y, eco)
@@ -183,28 +183,28 @@ class Evse:
   limits = {}
   held = [None] * count
   for i in range(0, self._bW.data['NUMBER_OF_EVSE']):
-   if self.setting._dJ != _dJ:
+   if self.setting._dL != _dL:
     self._B()
     return 'EVSE config changed'
    try:
     if status[i] != 'SUCCESS_READ':
-     if self._eP.isEnabledFor(ulogging.DEBUG):
+     if self._eR.isEnabledFor(ulogging.DEBUG):
       pass
      continue
     mode = modes.get(i + 1)
     if mode == 'manual':
      _aK = 0
      source = 'MANUAL'
-    elif _eM:
-     _aK, source = self._eA[i]
-    elif hold or (_O and (_cT or mode == 'fast') and (not _dF)):
+    elif _eO:
+     _aK, source = self._eC[i]
+    elif hold or (_O and (_cT or mode == 'fast') and (not _dH)):
      _aK = 0
      source = 'EVSE-HOLD' if hold or _cg else 'METER-ERR'
     elif _O:
      if mode == 'fast':
       _aK = _cc[i]
       source = 'FAST'
-     elif _dy:
+     elif _dz:
       _aK = _aW[i]
       source = 'HDO'
      elif _cE:
@@ -223,21 +223,21 @@ class Evse:
       reason = self._M
      else:
       reason = {'EVSE-HOLD': 'hold', 'METER-ERR': 'meter', 'HDO': 'hdo', 'FAST': 'grid', 'CHARGING-OFF': 'off', 'MANUAL': 'manual'}[source]
-     limits[i + 1] = (_aK, reason, self._ez.get(source))
+     limits[i + 1] = (_aK, reason, self._eB.get(source))
      continue
     async with self._ap as e:
      await e.writeEvseRegister(1000, [_aK], i + 1)
    except Exception as e:
     _bf.append('ID {}: {}'.format(i + 1, e))
-  if _dF and (not _eM):
-   self._eA = held
-   self._V = _dJ
+  if _dH and (not _eO):
+   self._eC = held
+   self._V = _dL
    self._cv = time.ticks_ms()
   self._ay = bool(wifi and _bf)
   if limits:
    self._ay = True
-   _cH = await self.stations()._db(limits, _dJ)
-   if self.setting._dJ != _dJ:
+   _cH = await self.stations()._db(limits, _dL)
+   if self.setting._dL != _dL:
     self._B()
     return 'EVSE config changed'
    for number in limits:
@@ -246,36 +246,36 @@ class Evse:
     if not result:
      self._bW.failed(number, True)
      _bf.append('EVSE {} Wi-Fi'.format(number))
-   self._p = _dJ
+   self._p = _dL
    self._am = _bd
    self._ay = bool(_bf)
   if wifi:
-   self._bP(wifi, _dJ)
+   self._bP(wifi, _dL)
   if count > len(wifi):
    start = time.ticks_ms()
-   await self._eJ.poll(self._ap, self.setting, _dJ)
+   await self._eL.poll(self._ap, self.setting, _dL)
    self._bC = time.ticks_diff(time.ticks_ms(), start)
   if _da:
    _bf.append('Wi-Fi EVSE unavailable')
   if _bf:
    raise Exception('evse_handler error: {}'.format('; '.join(_bf)))
   return 'Read: {}'.format(status)
- def _bo(self, _ef, current, source):
-  state = self._cu('EV_STATE', _ef)
-  cfg = self._cu('ACTUAL_CONFIG_CURRENT', _ef)
-  out = self._cu('ACTUAL_OUTPUT_CURRENT', _ef)
-  last = self._ak.get(_ef)
+ def _bo(self, _eh, current, source):
+  state = self._cu('EV_STATE', _eh)
+  cfg = self._cu('ACTUAL_CONFIG_CURRENT', _eh)
+  out = self._cu('ACTUAL_OUTPUT_CURRENT', _eh)
+  last = self._ak.get(_eh)
   if last != current:
-   self._ak[_ef] = current
+   self._ak[_eh] = current
    if last is not None and (last == 0) != (current == 0):
     pass
    else:
     pass
-  elif self._eP.isEnabledFor(ulogging.DEBUG):
+  elif self._eR.isEnabledFor(ulogging.DEBUG):
    pass
- def _cu(self, key, _ef):
-  if len(self._bW.data[key]) >= _ef:
-   return self._bW.data[key][_ef - 1]
+ def _cu(self, key, _eh):
+  if len(self._bW.data[key]) >= _eh:
+   return self._bW.data[key][_eh - 1]
   return 0
  def _a(self):
   _bt = self.setting.config['chargeMode']
@@ -293,7 +293,7 @@ class Evse:
     return True
   return False
  def _bm(self, numbers):
-  free, source = self._dS
+  free, source = self._dU
   data = self._bW.data
   for i in numbers:
    if self._cu('EV_STATE', i + 1) not in (3, 4):
@@ -308,20 +308,20 @@ class Evse:
    else:
     free += (amps[0] if source == 'PV-L1' else max(amps)) / 100
   return max(0, min(80, int(free)))
- def _eD(self):
+ def _eF(self):
   state = (self._G, self._ax, self._A, self._ag, self._aZ, self._aw, self._al, self._bn, self._aP)
-  self._G, self._ax, self._A, self._ag, self._aZ, self._aw, self._al, self._bn, self._aP = self._dU
-  self._dU = state
+  self._G, self._ax, self._A, self._ag, self._aZ, self._aw, self._al, self._bn, self._aP = self._dW
+  self._dW = state
  def _F(self):
   if not self.wattmeter._bX() or self._aR():
    return False
   kept = self._dj
   if kept is None:
-   if self._eA is None:
+   if self._eC is None:
     return False
-   spare = self._dU
-   self._eD()
-   kept = (self._dU, spare, self._cv)
+   spare = self._dW
+   self._eF()
+   kept = (self._dW, spare, self._cv)
   self._B()
   self._dj = kept
   self._aQ = True
@@ -344,14 +344,14 @@ class Evse:
     free += self._bW.data['ACTUAL_CONFIG_CURRENT'][i]
   ready = max(0, min(kept[1][0], free))
   request = max(0, min(kept[0][0], free - ready))
-  self._dU = (request,) + kept[0][1:]
-  self._eD()
-  self._dU = (ready,) + kept[1][1:]
+  self._dW = (request,) + kept[0][1:]
+  self._eF()
+  self._dW = (ready,) + kept[1][1:]
   return request + ready
  def _B(self):
   self._dj = None
-  self._dU = _eZ
-  self._eA = None
+  self._dW = _fb
+  self._eC = None
   self._G = 0
   self._ax = 0
   self._A = 0
@@ -405,14 +405,14 @@ class Evse:
   if _bB > int(self.setting.config['in,MAX-CURRENT-FROM-GRID-A']):
    delta = int(self.setting.config['in,MAX-CURRENT-FROM-GRID-A']) - _bB
    _cJ = 'GRID-OVERLOAD'
-  self._dS = (delta, _cJ)
+  self._dU = (delta, _cJ)
   if not _cM:
    self._M = 'solar' if _cJ.startswith('PV-') else 'grid'
   _cn = self._G
   branch = 'IDLE'
   self._ax = self._ax + 1
-  _ec = int(self.setting.config['in,MAX-CURRENT-FROM-GRID-A'])
-  if _ec * 0.5 + delta < 0:
+  _ee = int(self.setting.config['in,MAX-CURRENT-FROM-GRID-A'])
+  if _ee * 0.5 + delta < 0:
    self._G = 0
    if self._A == 0:
     pass
@@ -475,7 +475,7 @@ class Evse:
   self._aP = self._A
   if _cn != self._G:
    pass
-  elif self._eP.isEnabledFor(ulogging.DEBUG):
+  elif self._eR.isEnabledFor(ulogging.DEBUG):
    pass
   return self._G
  def _q(self, current, connected):
@@ -524,17 +524,17 @@ class Evse:
   _t = [0] * self._bW.data['NUMBER_OF_EVSE']
   for i in connected[:active]:
    _t[i] = share
-  _dw = self._eP.isEnabledFor(ulogging.DEBUG)
+  _dx = self._eR.isEnabledFor(ulogging.DEBUG)
   caps = []
   for i in range(0, self._bW.data['NUMBER_OF_EVSE']):
    _cb = self.setting._Q(i + 1)
    if _t[i] > _cb:
-    if _dw:
+    if _dx:
      caps.append('EVSE{}({}->{})'.format(i + 1, _t[i], _cb))
     _t[i] = _cb
   if active != _aA:
    pass
-  elif _dw:
+  elif _dx:
    pass
   return _t
  def _f(self, numbers=None):

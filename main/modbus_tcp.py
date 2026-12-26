@@ -13,11 +13,11 @@ class _U:
   self.debug = debug
   self.server = None
   self.client = None
-  self._eP = ulogging.getLogger(__name__)
+  self._eR = ulogging.getLogger(__name__)
   if debug:
-   self._eP.setLevel(ulogging.DEBUG)
+   self._eR.setLevel(ulogging.DEBUG)
   else:
-   self._eP.setLevel(ulogging.INFO)
+   self._eR.setLevel(ulogging.INFO)
   self._Z()
   collect()
   with open('main/registers.json', 'r') as file:
@@ -43,7 +43,7 @@ class _U:
     self.client.bind(local_ip=self.ip, local_port=self.port)
    return True
   except Exception as e:
-   self._eP.error('modbus bind: {}'.format(e))
+   self._eR.error('modbus bind: {}'.format(e))
    return False
  async def run(self):
   self._v()
@@ -54,7 +54,7 @@ class _U:
      self._E()
      self.client.process()
     except Exception as e:
-     self._eP.error(e)
+     self._eR.error(e)
      self._Z()
    await asyncio.sleep(0.4)
  def _E(self):
@@ -88,8 +88,8 @@ class _U:
   self.client.set_hreg(20, [p2 * 10 & 65535, p2 * 10 >> 16 & 65535])
   p3 = self.data['P3'] if self.data['P3'] < 32768 else self.data['P3'] - 65536
   self.client.set_hreg(22, [p3 * 10 & 65535, p3 * 10 >> 16 & 65535])
-  _fD = (p1 + p2 + p3) * 10
-  self.client.set_hreg(40, [_fD & 65535, _fD >> 16 & 65535])
+  _fG = (p1 + p2 + p3) * 10
+  self.client.set_hreg(40, [_fG & 65535, _fG >> 16 & 65535])
   self.client.set_hreg(51, [500])
   _ca = int((self.data['E1tP'] + self.data['E2tP'] + self.data['E3tP']) / 10)
   self.client.set_hreg(52, [_ca & 65535, _ca >> 16 & 65535])

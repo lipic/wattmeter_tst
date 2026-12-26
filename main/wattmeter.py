@@ -5,11 +5,11 @@ from gc import collect
 import ulogging
 collect()
 _bM = {1000: 'I1 I2 I3 U1 U2 U3 P1 P2 P3 S1 S2 S3', 1015: 'F1 F2 F3', 3102: 'E1dP E2dP E3dP E1dN E2dN E3dN W1 W2 W3 R1 R2 R3'}
-_dR = 'E1tP E2tP E3tP E1tN E2tN E3tN'
-def _fy(raw, i):
+_dT = 'E1tP E2tP E3tP E1tN E2tN E3tN'
+def _fB(raw, i):
  return raw[2 * i] << 8 | raw[2 * i + 1]
 def _phases(raw, i):
- return _fy(raw, i) + _fy(raw, i + 1) + _fy(raw, i + 2)
+ return _fB(raw, i) + _fB(raw, i + 1) + _fB(raw, i + 2)
 class Wattmeter:
  def __init__(self, wattmeter, setting):
   self.relay = Pin(25, Pin.OUT)
@@ -21,7 +21,7 @@ class Wattmeter:
   self._bF = False
   self._bA = 0
   self._cO = -1
-  self._dA = 0
+  self._dB = 0
   self._ck = 0
   self._cP = 0
   self.test = 0
@@ -32,16 +32,16 @@ class Wattmeter:
   self._aE = []
   self._cG = 3
   self._bW.data['ID'] = self.setting.config['ID']
-  self._eP = ulogging.getLogger('Wattmeter')
+  self._eR = ulogging.getLogger('Wattmeter')
   if int(self.setting.config['sw,TESTING SOFTWARE']) == 1:
-   self._eP.setLevel(ulogging.DEBUG)
+   self._eR.setLevel(ulogging.DEBUG)
   else:
-   self._eP.setLevel(ulogging.INFO)
+   self._eR.setLevel(ulogging.INFO)
  async def _K(self):
   if self._bF is False and self._cX:
    self._aH = time.time()
    self._bA = int(time.localtime()[4])
-   self._dA = int(time.localtime()[2])
+   self._dB = int(time.localtime()[2])
    self._ck = int(time.localtime()[1])
    self._cP = int(time.localtime()[0])
    self._bW.data['D'] = self._aY.read_data(self.daily_consumption)
@@ -101,14 +101,14 @@ class Wattmeter:
     records[n - 3] = values['Eh']
     records[n - 2] = values['En']
     records[n - 1] = values['A']
-  if self._dA != int(time.localtime()[2]) and self._cX and self._bF:
+  if self._dB != int(time.localtime()[2]) and self._cX and self._bF:
    status = await self._k(100, 1)
-   day = {'{0:02}/{1:02}/{2}'.format(self._ck, self._dA, str(self._cP)[-2:]): [self._bW.data['E1dP'] + self._bW.data['E2dP'] + self._bW.data['E3dP'], self._bW.data['E1dN'] + self._bW.data['E2dN'] + self._bW.data['E3dN']]}
+   day = {'{0:02}/{1:02}/{2}'.format(self._ck, self._dB, str(self._cP)[-2:]): [self._bW.data['E1dP'] + self._bW.data['E2dP'] + self._bW.data['E3dP'], self._bW.data['E1dN'] + self._bW.data['E2dN'] + self._bW.data['E3dN']]}
    async with self.wattmeter_interface as w:
     await w.writeWattmeterRegister(102, [1])
    self._cP = int(time.localtime()[0])
    self._ck = int(time.localtime()[1])
-   self._dA = int(time.localtime()[2])
+   self._dB = int(time.localtime()[2])
    self._aY.write_data(self.daily_consumption, day)
    self._bW.data['D'] = self._aY.read_data(self.daily_consumption, 31)
    self._bW.data['M'] = self._aY._D(self.daily_consumption)
@@ -126,9 +126,9 @@ class Wattmeter:
    keys = _bM.get(reg)
    if keys is not None:
     for i, key in enumerate(keys.split()):
-     data[key] = _fy(receive_data, i)
+     data[key] = _fB(receive_data, i)
    elif reg == 200:
-    data['A'] = 1 if str(_fy(receive_data, 0)) == self.setting.config['sw,AC IN ACTIVE: HIGH'] else 0
+    data['A'] = 1 if str(_fB(receive_data, 0)) == self.setting.config['sw,AC IN ACTIVE: HIGH'] else 0
    elif reg == 2502:
     data['Em'] = _phases(receive_data, 0) - _phases(receive_data, 3)
    elif reg == 2802:
@@ -138,8 +138,8 @@ class Wattmeter:
     data['EpDP'] = _phases(receive_data, 0)
     data['EpDN'] = _phases(receive_data, 3)
    elif reg == 4000:
-    for i, key in enumerate(_dR.split()):
-     data[key] = _fy(receive_data, 2 * i + 1) << 16 | _fy(receive_data, 2 * i)
+    for i, key in enumerate(_dT.split()):
+     data[key] = _fB(receive_data, 2 * i + 1) << 16 | _fB(receive_data, 2 * i)
    else:
     return 'Timed out waiting for result.'
    return 'SUCCESS_READ'
@@ -147,17 +147,17 @@ class Wattmeter:
    return 'Exception: {}. UART is probably not connected.'.format(e)
  def _P(self):
   if self._bY is False:
-   _fz = int(self.setting.config['in,MAX-P-KW']) * 1000
-   _ej = int(int(self.setting.config['in,MAX-E15-KWH']) * 100)
+   _fC = int(self.setting.config['in,MAX-P-KW']) * 1000
+   _el = int(int(self.setting.config['in,MAX-E15-KWH']) * 100)
    p1 = self._bW.data['P1'] - 65536 if self._bW.data['P1'] > 32767 else self._bW.data['P1']
    p2 = self._bW.data['P2'] - 65536 if self._bW.data['P2'] > 32767 else self._bW.data['P2']
    p3 = self._bW.data['P3'] - 65536 if self._bW.data['P3'] > 32767 else self._bW.data['P3']
-   _fG = sum([p1, p2, p3])
+   _fJ = sum([p1, p2, p3])
    e15 = self._aE
    _be = 0
    for _aE in e15:
     _be += _aE
-   if _be < -_ej or _fG < -_fz:
+   if _be < -_el or _fJ < -_fC:
     self.relay.off()
     self._bW.data['RELAY'] = 0
     self._bY = True
@@ -218,15 +218,15 @@ class _bh:
  def read_data(self, file, length=None):
   data = []
   try:
-   _ed = self._bV(file)
+   _ef = self._bV(file)
    _cU = 0
    data = []
-   for row in _ed:
+   for row in _ef:
     collect()
     _cU += 1
-   _ed = self._bV(file)
+   _ef = self._bV(file)
    cnt = 0
-   for i in _ed:
+   for i in _ef:
     cnt += 1
     if cnt > _cU - 31:
      data.append(i.replace('\n', ''))
@@ -241,24 +241,24 @@ class _bh:
    except StopIteration:
     return
  def _D(self, file):
-  _eN = []
+  _eP = []
   _ck = 0
   _cP = 0
   _af = 0
   _ad = 0
   try:
-   _ed = self._bV(file)
-   for line in _ed:
+   _ef = self._bV(file)
+   for line in _ef:
     line = line.replace('\n', '').replace('/', ':').replace('[', '').replace(']', '').replace(',', ':').replace(' ', '').split(':')
     if _ck == 0:
      _ck = int(line[0])
      _cP = int(line[2])
     if _ck != int(line[0]):
-     if len(_eN) < 36:
-      _eN.append('{}/{}:[{},{}]'.format(_ck, _cP, _af, _ad))
+     if len(_eP) < 36:
+      _eP.append('{}/{}:[{},{}]'.format(_ck, _cP, _af, _ad))
      else:
-      _eN = _eN[1:]
-      _eN.append('{}/{}:[{},{}]'.format(_ck, _cP, _af, _ad))
+      _eP = _eP[1:]
+      _eP.append('{}/{}:[{},{}]'.format(_ck, _cP, _af, _ad))
      _af = 0
      _ad = 0
      _ck = int(line[0])
@@ -266,12 +266,12 @@ class _bh:
     _af += int(line[3])
     _ad += int(line[4])
     collect()
-   if len(_eN) < 36:
-    _eN.append('{}/{}:[{},{}]'.format(_ck, _cP, _af, _ad))
+   if len(_eP) < 36:
+    _eP.append('{}/{}:[{},{}]'.format(_ck, _cP, _af, _ad))
    else:
-    _eN = _eN[1:]
-    _eN.append('{}/{}:[{},{}]'.format(_ck, _cP, _af, _ad))
-   return _eN
+    _eP = _eP[1:]
+    _eP.append('{}/{}:[{},{}]'.format(_ck, _cP, _af, _ad))
+   return _eP
   except Exception as e:
    return []
  def write_data(self, file, data):

@@ -33,9 +33,9 @@ def _aS(obj):
 _bj = hasattr(asyncio, 'Loop') and hasattr(asyncio, 'wait_for')
 _dg = 'web:'
 class _aN:
- def __init__(self, wlan, wattmeter, evse, _er, _eg, setting):
-  self._er = _er
-  self._eg = _eg
+ def __init__(self, wlan, wattmeter, evse, _et, _ei, setting):
+  self._et = _et
+  self._ei = _ei
   self.wifi_manager = wlan
   self._ch = self.wifi_manager.getIp()
   self.wattmeter = wattmeter
@@ -44,9 +44,10 @@ class _aN:
   self._cI = dict()
   self.setting = setting
   self.home = None
-  self._eu = [('/', self._fn('main')), ('/datatable', self._fn('datatable')), ('/overview', self._fn('overview')), ('/updateWificlient', self._J), ('/updateSetting', self._at), ('/updateData', self._bH), ('/homeConfig', self._bz), ('/meterDiscovery', self._ab), ('/meterReadings', self._ar), ('/updateEvse', self._bI), ('/evseConfig', self._bv), ('/evseDiscovery', self.evse_discovery), ('/settings', self._fn('settings')), ('/powerChart', self._fn('powerChart')), ('/energyChart', self._fn('energyChart')), ('/getEspID', self._ce), ('/modbusRW', self._cQ), ('/diag', self.diag)]
+  self._ew = [('/', self._fp('main')), ('/datatable', self._fp('datatable')), ('/overview', self._fp('overview')), ('/updateWificlient', self._J), ('/updateSetting', self._at), ('/updateData', self._bH), ('/homeConfig', self._bz), ('/meterDiscovery', self._ab), ('/meterReadings', self._ar), ('/updateEvse', self._bI), ('/evseConfig', self._bv), ('/evseDiscovery', self.evse_discovery), ('/settings', self._fp('settings')), ('/powerChart', self._fp('powerChart')), ('/energyChart', self._fp('energyChart')), ('/getEspID', self._ce), ('/modbusRW', self._cQ), ('/diag', self.diag)]
+  self.mark = None
   self._aC = None
-  self.app = picoweb.WebApp(None, self._eu)
+  self.app = picoweb.WebApp(None, self._ew)
   self._e()
   self.active = 0
   self.waiting = 0
@@ -71,24 +72,24 @@ class _aN:
  def _j(self):
   handle = self.app._handle
   async def limited(reader, writer):
-   if self.waiting >= 8 or not await self._fw():
+   if self.waiting >= 8 or not await self._fz():
     try:
      await writer.aclose()
     except Exception:
      pass
     return
-   mark = getattr(self, 'mark', None)
    try:
-    if mark:
-     mark(b'web')
+    self._fw(b'web')
     collect()
     await handle(reader, writer)
    finally:
-    if mark:
-     mark(b'web end')
+    self._fw(b'web end')
     self.active -= 1
   self.app._handle = limited
- async def _fw(self):
+ def _fw(self, name):
+  if self.mark is not None:
+   self.mark(name)
+ async def _fz(self):
   self.waiting += 1
   try:
    start = ticks_ms()
@@ -100,8 +101,9 @@ class _aN:
    return True
   finally:
    self.waiting -= 1
- def _fn(self, name):
+ def _fp(self, name):
   def show(req, resp):
+   self._fw(b'w-page')
    collect()
    yield from picoweb.start_response(resp)
    yield from self.app.render_template(resp, name + '.html', () if name in ('main', 'overview') else (req,))
@@ -123,17 +125,17 @@ class _aN:
      done = None
      if req_type == 'read':
       if _id == 0:
-       async with self._er as w:
+       async with self._et as w:
         done = await w.readWattmeterRegister(reg, 1)
       else:
-       async with self._eg as e:
+       async with self._ei as e:
         done = await e.readEvseRegister(reg, 1, _id)
      elif req_type == 'write':
       if _id == 0:
-       async with self._er as w:
+       async with self._et as w:
         done = await w.writeWattmeterRegister(reg, [data])
       else:
-       async with self._eg as e:
+       async with self._ei as e:
         done = await e.writeEvseRegister(reg, [data], _id)
      if done is not None:
       _cI = {'process': 1, 'value': int(done[0] << 8 | done[1])}
@@ -144,6 +146,7 @@ class _aN:
    yield from picoweb.start_response(resp, 'application/json')
    yield from resp.awrite(json.dumps(_cI))
  def _bH(self, req, resp):
+  self._fw(b'w-data')
   collect()
   _cI = {}
   if req.method == 'POST':
@@ -173,7 +176,8 @@ class _aN:
    self.wattmeter._bW.data['chargeMode'] = _bt
    yield from picoweb.start_response(resp, 'application/json')
    yield from self._bs(resp, self.wattmeter._bW.data)
- def _fe(self):
+ def _fg(self):
+  self._fw(b'w-home')
   if self.home is None:
    collect()
    from main import home, meter_lan
@@ -183,7 +187,7 @@ class _aN:
   yield from picoweb.start_response(resp, 'application/json', headers='Cache-Control: no-store\r\n')
   yield from self._bs(resp, data)
  def _bz(self, req, resp):
-  home = self._fe()
+  home = self._fg()
   data = {'error': 'invalid'}
   if req.method == 'GET':
    data = {'config': home.config}
@@ -194,7 +198,7 @@ class _aN:
     data = (yield from home.save(body))
   yield from self._bQ(resp, data)
  def _ab(self, req, resp):
-  home = self._fe()
+  home = self._fg()
   data = {'meters': [], 'error': 'invalid'}
   if req.method == 'GET':
    data = (yield from home.discover())
@@ -206,12 +210,14 @@ class _aN:
  def _ar(self, req, resp):
   data = {'meters': [], 'error': 'invalid'}
   if req.method == 'GET':
-   data = (yield from self._fe()._dI())
+   data = (yield from self._fg()._dK())
   yield from self._bQ(resp, data)
  def _bI(self, req, resp):
+  self._fw(b'w-evse')
   yield from picoweb.start_response(resp, 'application/json')
   yield from self._bs(resp, self.evse.snapshot())
  def _bv(self, req, resp):
+  self._fw(b'w-evcfg')
   collect()
   stations = self.evse.stations()
   data = {'process': False, 'error': 'invalid'}
@@ -224,6 +230,7 @@ class _aN:
   yield from picoweb.start_response(resp, 'application/json')
   yield from self._bs(resp, data)
  def evse_discovery(self, req, resp):
+  self._fw(b'w-evfnd')
   collect()
   stations = self.evse.stations()
   data = {'stations': [], 'error': 'invalid'}
@@ -268,6 +275,7 @@ class _aN:
    yield from picoweb.start_response(resp, 'application/json')
    yield from resp.awrite(json.dumps(_cI))
  def _at(self, req, resp):
+  self._fw(b'w-set')
   collect()
   if req.method == 'POST':
    _cI = {'process': False}
@@ -281,7 +289,7 @@ class _aN:
    config = self.setting.getConfig()
    for key in config:
     _cI[key] = config[key]
-   for key, value in self.setting._eh().items():
+   for key, value in self.setting._ej().items():
     _cI[key] = value
    yield from picoweb.start_response(resp, 'application/json')
    yield from self._bs(resp, _cI)
@@ -305,9 +313,9 @@ class _aN:
   if chunk:
    yield from resp.awrite(chunk)
  def diag(self, req, resp):
+  self._fw(b'w-diag')
   collect()
-  free = gc.mem_free()
-  info = {'version': self.setting.config.get('txt,ACTUAL SW VERSION'), 'mem_free': free, 'mem_alloc': gc.mem_alloc()}
+  info = {'version': self.setting.config.get('txt,ACTUAL SW VERSION'), 'mem_free': gc.mem_free(), 'mem_alloc': gc.mem_alloc()}
   try:
    import esp32
    heap = esp32.idf_heap_info(esp32.HEAP_DATA)
@@ -316,33 +324,19 @@ class _aN:
    info['idf_min'] = sum((h[3] for h in heap))
   except Exception:
    pass
-  info['largest_block'] = self.largest_block(free)
   if self._aC is not None:
    try:
     info.update(self._aC())
    except Exception as e:
     info['diag_error'] = str(e)
   yield from picoweb.start_response(resp, 'application/json')
-  yield from resp.awrite(json.dumps(info))
- def largest_block(self, free):
-  lo = 0
-  hi = min(free, 2048)
-  while hi - lo > 64:
-   mid = (lo + hi) // 2
-   try:
-    block = bytearray(mid)
-    del block
-    lo = mid
-   except MemoryError:
-    hi = mid
-   collect()
-  return lo
- def _cS(self, req, _dE=1024):
+  yield from self._bs(resp, info)
+ def _cS(self, req, _dG=1024):
   try:
    size = int(req.headers.get(b'Content-Length', req.headers.get(b'content-length', 0)))
   except Exception:
    size = 0
-  if size <= 0 or size > _dE:
+  if size <= 0 or size > _dG:
    return None
   try:
    body = (yield from req.reader.readexactly(size))
