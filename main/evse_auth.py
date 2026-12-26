@@ -5,9 +5,9 @@ _dc = 12000
 _aM = 4000
 def _hex(value, size):
  return isinstance(value, str) and len(value) == size and all((c in '0123456789abcdef' for c in value))
-def _eF():
+def _eH():
  return binascii.hexlify(os.urandom(16)).decode()
-class _eU:
+class _eY:
  def __init__(self, uid, key):
   if not (isinstance(uid, str) and 12 <= len(uid) <= 32 and _hex(uid, len(uid)) and _hex(key, 32)):
    raise ValueError()
@@ -15,14 +15,14 @@ class _eU:
   block = binascii.unhexlify(key) + bytes(48)
   self.inner = bytes((x ^ 54 for x in block))
   self.outer = bytes((x ^ 92 for x in block))
- def _fp(self, message):
+ def _ft(self, message):
   data = ('vilmio-evse/1|' + self.uid + '|' + message).encode()
   digest = hashlib.sha256(self.inner + data).digest()
   return binascii.hexlify(hashlib.sha256(self.outer + digest).digest()).decode()
- def _dY(self, mac, message):
+ def _ea(self, mac, message):
   if not _hex(mac, 64):
    raise ValueError()
-  expected = self._fp(message)
+  expected = self._ft(message)
   diff = 0
   for i in range(64):
    diff |= ord(mac[i]) ^ ord(expected[i])
@@ -36,23 +36,23 @@ def _cx(request, challenge, accepted, state):
  if not _hex(challenge, 32) or type(accepted) is not int or accepted not in (0, 1) or (not isinstance(state, (tuple, list))) or (len(state) != 4) or any((type(v) is not int or not 0 <= v <= 65535 for v in state)) or (state[0] not in (0, 1)):
   raise ValueError()
  return 'reply|{}|{}|{}|{}|{}|{}|{}'.format(request, challenge, accepted, state[0], state[1], state[2], state[3])
-_dO = ('balance', 'grid', 'solar', 'hdo', 'manual', 'off', 'hold', 'meter', 'waiting')
-_dN = _dO + ('', 'ocpp', 'station', 'local', 'target', 'auth', 'fault')
-_eT = ('eco', 'fast', 'manual')
-def _bU(message, mode):
- if mode not in _eT:
+_dP = ('balance', 'grid', 'solar', 'hdo', 'manual', 'off', 'hold', 'meter', 'waiting')
+_dO = _dP + ('', 'ocpp', 'station', 'local', 'target', 'auth', 'fault')
+_eX = ('eco', 'fast', 'manual')
+def _bT(message, mode):
+ if mode not in _eX:
   raise ValueError()
  return message + '|m1|' + mode
 def _aV(message, source):
- if source not in _dO:
+ if source not in _dP:
   raise ValueError()
  return message + '|t1|' + source
-def _bT(message, free):
+def _bS(message, free):
  if type(free) is not int or not 0 <= free <= 80:
   raise ValueError()
  return message + '|a1|' + str(free)
 def _X(message, values):
- if not isinstance(values, (tuple, list)) or len(values) != 13 or values[0] not in _dN:
+ if not isinstance(values, (tuple, list)) or len(values) != 13 or values[0] not in _dO:
   raise ValueError()
  parts = [message, 't1', values[0]]
  for value in values[1:]:
@@ -60,32 +60,32 @@ def _X(message, values):
    raise ValueError()
   parts.append('-' if value is None else str(value))
  return '|'.join(parts)
-def _dX(values):
+def _dZ(values):
  reason, managed, cap, power, i1, i2, i3, wh, measured, soc, phases, maximum, ocpp = values
  if managed not in (0, 1) or measured not in (0, 1) or phases not in (None, 1, 3) or (soc is not None and (not 0 <= soc <= 100)) or (wh is not None and wh < 0) or any((v is not None and (not 0 <= v <= 80) for v in (cap, maximum))) or (ocpp is not None and (not 0 <= ocpp <= 65535)) or any((v is not None and (not -32768 <= v <= 32767) for v in (i1, i2, i3))):
   raise ValueError()
  return {'managed': bool(managed), 'cap_a': cap, 'reason': reason, 'power_w': power, 'currents_ca': None if None in (i1, i2, i3) else [i1, i2, i3], 'session_wh': wh, 'measured': bool(measured), 'soc': soc, 'phases': phases, 'local_max_a': maximum, 'ocpp_a': ocpp}
-class Client(_eU):
- _dw = False
+class Client(_eY):
+ _dx = False
  telemetry = None
  mode = None
  free = False
  def request(self, amps=-1, challenge=None, source=None, free=None):
   op = 'status' if challenge is None else 'set'
-  nonce = _eF() if challenge is None else challenge
+  nonce = _eH() if challenge is None else challenge
   request = _dm(op, nonce, amps)
   body = {'uid': self.uid, 'op': op, 'nonce': nonce, 'amps': amps}
   if op == 'status':
    body['telemetry'] = 1
    body['modes'] = 1
    body['free'] = 1
-  elif self._dw and source is not None:
+  elif self._dx and source is not None:
    body['source'] = source
    request = _aV(request, source)
    if self.free and free is not None:
     body['free'] = free
-    request = _bT(request, free)
-  body['mac'] = self._fp(request)
+    request = _bS(request, free)
+  body['mac'] = self._ft(request)
   return body
  def verify(self, body, reply):
   self.telemetry = None
@@ -96,7 +96,7 @@ class Client(_eU):
   if 'source' in body:
    request = _aV(request, body['source'])
    if 'free' in body:
-    request = _bT(request, body['free'])
+    request = _bS(request, body['free'])
   message = _cx(request, challenge, accepted, state)
   if 'source' in body:
    message = _X(message, reply.get('telemetry'))
@@ -105,16 +105,16 @@ class Client(_eU):
     raise ValueError()
    message += '|t1'
    if 'mode' in reply:
-    message = _bU(message, reply['mode'])
+    message = _bT(message, reply['mode'])
    if 'free' in reply:
     message += '|a1'
-  self._dY(reply.get('mac'), message)
+  self._ea(reply.get('mac'), message)
   if body['op'] == 'set' and (accepted != 1 or challenge != body['nonce']):
    raise ValueError()
   if body['op'] == 'status':
-   self._dw = 'telemetry' in reply
-   self.mode = reply.get('mode') if self._dw else None
-   self.free = self._dw and 'free' in reply
+   self._dx = 'telemetry' in reply
+   self.mode = reply.get('mode') if self._dx else None
+   self.free = self._dx and 'free' in reply
   elif 'source' in body:
-   self.telemetry = _dX(reply['telemetry'])
+   self.telemetry = _dZ(reply['telemetry'])
   return (challenge, state)

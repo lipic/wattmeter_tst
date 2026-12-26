@@ -1,6 +1,6 @@
 import sys
-for _fh in ('bootloader', 'mip', 'requests', 'urequests'):
- sys.modules.pop(_fh, None)
+for _fl in ('bootloader', 'mip', 'requests', 'urequests'):
+ sys.modules.pop(_fl, None)
 import uasyncio as asyncio
 import network
 import time
@@ -14,6 +14,11 @@ import ntptime
 from asyn import Lock
 from gc import mem_free, collect
 from machine import Pin, WDT, RTC, reset
+from struct import calcsize, pack_into, unpack
+try:
+ from esp32 import idf_heap_info, HEAP_DATA
+except ImportError:
+ idf_heap_info = None
 from main import webServerApp
 from main import wattmeter
 from main import evse
@@ -31,21 +36,37 @@ def _aT():
   if getattr(machine, name, None) == cause:
    return '{} ({})'.format(cause, name)
  return str(cause)
-_dP = 'AP:'
+_dQ = 'AP:'
 _df = 'sys:'
 _de = 'err:'
 _dg = 'web:'
 _rtc = RTC()
-def _ff(step):
+_BOX = '<8sIIII'
+_box = bytearray(calcsize(_BOX))
+_low = [4294967295, 0]
+def _fj(step):
  try:
-  _rtc.memory(step)
+  free = low = 0
+  now = time.ticks_ms() // 1000
+  for heap in idf_heap_info(HEAP_DATA) if idf_heap_info else ():
+   free += heap[1]
+   low += heap[3]
+  if low < _low[0]:
+   _low[0] = low
+   _low[1] = now
+  pack_into(_BOX, _box, 0, step, now, free, low, _low[1])
+  _rtc.memory(_box)
  except Exception:
   pass
-def _bQ():
+def _cw():
  try:
-  return str(bytes(_rtc.memory())[:16], 'ascii')
+  raw = bytes(_rtc.memory())
+  if len(raw) != len(_box):
+   return (str(raw[:16], 'ascii'), None)
+  step, up, free, low, _eQ = unpack(_BOX, raw)
+  return (str(step.rstrip(b'\x00'), 'ascii'), {'uptime_s': up, 'idf_free': free, 'idf_min': low, 'idf_min_at_s': _eQ})
  except Exception:
-  return '?'
+  return ('?', None)
 class TaskHandler:
  def __init__(self, wifi):
   self.setting = __config__.Config()
@@ -61,16 +82,17 @@ class TaskHandler:
   self.evse = evse.Evse(self.wattmeter, evseInterface, self.setting, wifi)
   self.webServerApp = webServerApp._aN(wifi, self.wattmeter, self.evse, _aI, evseInterface, self.setting)
   self.reset_cause = _aT()
-  self.last_step = _bQ()
-  self.webServerApp.mark = _ff
+  self.last_step, self.last_run = _cw()
+  self.webServerApp.mark = _fj
+  self.evse.mark = _fj
   self._cZ = 0
   self._aU = time.ticks_ms()
   self.webServerApp._aC = self._cK
   self.modbus_tcp = None
-  if self.setting._cg('sw,MODBUS-TCP', False):
+  if self.setting._cf('sw,MODBUS-TCP', False):
    try:
     from main.modbus_tcp import _U
-    self.modbus_tcp = _U(wattmeter_data=self.wattmeter._bX.data, setting_data=self.setting.config, wifi=wifi, port=502)
+    self.modbus_tcp = _U(wattmeter_data=self.wattmeter._bW.data, setting_data=self.setting.config, wifi=wifi, port=502)
    except Exception as e:
     import modbusTcp
     self.modbus_tcp = modbusTcp.Server(_aI, evseInterface)
@@ -79,7 +101,7 @@ class TaskHandler:
   self.wdt = WDT(timeout=60000)
   self._aa = ledHandler.ledHandler(21, 1, 2, 40)
   self._aq = ledHandler.ledHandler(22, 1, 2, 20)
-  self._eL = Pin(23, Pin.OUT)
+  self._eO = Pin(23, Pin.OUT)
   self.errors = 0
   self._T = 0
   self.wlan_ap = network.WLAN(network.AP_IF)
@@ -87,10 +109,10 @@ class TaskHandler:
    network.WLAN(network.STA_IF).config(pm=network.WLAN.PM_NONE)
   except Exception as e:
    pass
-  self._dZ = 1200
+  self._eb = 1200
   self._bp = 0
   self._bq = None
-  self._dK()
+  self._dL()
  def _aG(self):
   try:
    ssid = self.wifiManager.wlan_sta.config('essid')
@@ -105,11 +127,11 @@ class TaskHandler:
    _ao = self.wifiManager.wlan_sta.ifconfig()
   except Exception as e:
    pass
- async def _eg(self):
+ async def _ei(self):
   while True:
    await self._aq.ledHandler()
    await asyncio.sleep(0.1)
- async def _dC(self):
+ async def _dD(self):
   while True:
    await self._aa.ledHandler()
    await asyncio.sleep(0.1)
@@ -117,18 +139,18 @@ class TaskHandler:
   while True:
    if self.wifiManager.isConnected() and self.wattmeter._cX == False:
     try:
-     _ff(b'ntp')
+     _fj(b'ntp')
      ntptime.host = '129.6.15.28'
      ntptime.settime()
      rtc = RTC()
      import utime
-     _em = utime.time()
+     _eo = utime.time()
      _ai = int(self.setting.config['in,TIME-ZONE'])
-     _en = _em + _ai * 3600
-     _cm = utime.localtime(_en)
-     if len(_cm) == 8:
-      year, _fw, mday, hour, _eN, second, _eq, _er = _cm
-      rtc.datetime((year, _fw, mday, 0, hour, _eN, second, 0))
+     _ep = _eo + _ai * 3600
+     _cl = utime.localtime(_ep)
+     if len(_cl) == 8:
+      year, _fA, mday, hour, _eR, second, _es, _et = _cl
+      rtc.datetime((year, _fA, mday, 0, hour, _eR, second, 0))
       self.wattmeter._cX = True
       self._aa.removeState(16)
       self.errors &= ~16
@@ -144,12 +166,12 @@ class TaskHandler:
   for index, name in ((0, 'STATIC_IP'), (1, 'MASK'), (2, 'GATEWAY'), (3, 'DNS')):
    if self.setting.config.get(name) != ifconfig[index]:
     self.setting.handle_configure(name, ifconfig[index])
- def _cj(self):
+ def _ci(self):
   try:
    return bool(self.wlan_ap.active())
   except Exception as e:
    return None
- def _dK(self):
+ def _dL(self):
   try:
    self.wlan_ap.active(True)
   except Exception as e:
@@ -163,12 +185,12 @@ class TaskHandler:
    self.wlan_ap.active(False)
   except Exception as e:
    pass
- def _cq(self, enabled):
+ def _cp(self, enabled):
   if enabled:
    self._aq.addState(1)
   else:
    self._aq.removeState(1)
-  current = self._cj()
+  current = self._ci()
   if current == enabled:
    self._bq = enabled
    self._bp = 0
@@ -176,10 +198,10 @@ class TaskHandler:
   if current is None and self._bq == enabled:
    return
   if enabled:
-   self._dK()
+   self._dL()
   else:
    self._cY()
-  current = self._cj()
+  current = self._ci()
   if current is None:
    self._bq = enabled
    self._bp = 0
@@ -193,25 +215,25 @@ class TaskHandler:
  async def _cD(self):
   while True:
    try:
-    if self._dZ > 0:
-     self._dZ -= 1
-    _bV = self.setting._cg('sw,Wi-Fi AP', True)
-    self._cq(_bV or self._dZ > 0)
+    if self._eb > 0:
+     self._eb -= 1
+    _bU = self.setting._cf('sw,Wi-Fi AP', True)
+    self._cp(_bU or self._eb > 0)
    except Exception as e:
     pass
    await asyncio.sleep(1)
- def _cr(self):
+ def _cq(self):
   if self.wifiManager.isConnected():
    try:
     return self.wifiManager.wlan_sta.ifconfig()[0]
    except Exception as e:
     return None
-  if self._cj():
+  if self._ci():
    return '192.168.4.1'
   return None
- def _ck(self):
+ def _cj(self):
   try:
-   for state in self.evse._bX.data['EV_STATE']:
+   for state in self.evse._bW.data['EV_STATE']:
     if state in _bg:
      return True
   except Exception as e:
@@ -221,8 +243,8 @@ class TaskHandler:
   start = time.ticks_ms()
   await asyncio.sleep_ms(200)
   return time.ticks_diff(time.ticks_ms(), start) - 200 < 2000
- async def _dM(self):
-  ip = self._cr()
+ async def _dN(self):
+  ip = self._cq()
   if ip is None:
    return None
   writer = None
@@ -232,12 +254,12 @@ class TaskHandler:
    await asyncio.wait_for(writer.drain(), 20)
    response = await asyncio.wait_for(reader.read(15), 20)
    ok = response is not None and response.startswith(b'HTTP/')
-   _ec = 0
-   while _ec < 1024:
+   _ee = 0
+   while _ee < 1024:
     rest = await asyncio.wait_for(reader.read(128), 20)
     if not rest:
      break
-    _ec += len(rest)
+    _ee += len(rest)
    return ok
   except Exception as e:
    return False
@@ -252,26 +274,26 @@ class TaskHandler:
   if not _bj:
    return
   fails = 0
-  _eP = False
+  _eT = False
   await asyncio.sleep(300)
   while True:
-   _ff(b'probe')
+   _fj(b'probe')
    try:
-    ok = await self._dM()
+    ok = await self._dN()
     if ok is None:
      pass
     elif ok:
      fails = 0
-     _eP = True
+     _eT = True
     elif not await self._R():
      fails = fails - 1 if fails > 0 else 0
     else:
      fails += 1
      if fails >= 8:
       fails = 8
-      if not _eP:
+      if not _eT:
        pass
-      elif self._ck():
+      elif self._cj():
        pass
       else:
        await asyncio.sleep(1)
@@ -281,7 +303,7 @@ class TaskHandler:
    await asyncio.sleep(60)
  async def _bK(self):
   while True:
-   _ff(b'wifi')
+   _fj(b'wifi')
    try:
     if self.wifiManager.isConnected():
      if self.setting.config['DHCP'] == '0' and (not self._S):
@@ -310,7 +332,7 @@ class TaskHandler:
    await asyncio.sleep(2)
  async def _H(self):
   while True:
-   _ff(b'watt')
+   _fj(b'watt')
    try:
     await self.wattmeter._K()
     self._aa.removeState(2)
@@ -318,7 +340,7 @@ class TaskHandler:
    except Exception as e:
     self._aa.addState(2)
     self.errors |= 2
-   _ff(b'evse')
+   _fj(b'evse')
    try:
     await self.evse.evse_handler()
     self._aa.removeState(1)
@@ -326,12 +348,12 @@ class TaskHandler:
    except Exception as e:
     self._aa.addState(1)
     self.errors |= 1
-   _ff(b'gc')
+   _fj(b'gc')
    collect()
    await asyncio.sleep_ms(max(0, 1500 - self.evse._bC))
  async def _as(self):
   tick = 0
-  _dA = None
+  _dB = None
   while True:
    self.wdt.feed()
    try:
@@ -345,17 +367,17 @@ class TaskHandler:
      tick = 0
    except Exception as e:
     msg = str(e)
-    if msg != _dA:
-     _dA = msg
+    if msg != _dB:
+     _dB = msg
    await asyncio.sleep(1)
  def _cK(self):
-  return {'uptime_s': self._cZ // 1000, 'reset_cause': self.reset_cause, 'last_step': self.last_step, 'errors': self.errors, 'wattmeter_ok': self.wattmeter._bY(), 'evse_rs485': getattr(self.evse._ap, 'stats', None)}
+  return {'uptime_s': self._cZ // 1000, 'reset_cause': self.reset_cause, 'last_step': self.last_step, 'last_run': self.last_run, 'errors': self.errors, 'wattmeter_ok': self.wattmeter._bX(), 'evse_rs485': getattr(self.evse._ap, 'stats', None)}
  async def _ac(self):
   while True:
    try:
     if self.wifiManager.isConnected():
      collect()
-     _ff(b'lan')
+     _fj(b'lan')
      from main import meter_lan
      await meter_lan.respond(self.wifiManager, self.setting, self.wattmeter)
    except Exception as e:
@@ -368,8 +390,8 @@ class TaskHandler:
   loop.create_task(self._as())
   loop.create_task(self._bE())
   loop.create_task(self._H())
-  loop.create_task(self._dC())
-  loop.create_task(self._eg())
+  loop.create_task(self._dD())
+  loop.create_task(self._ei())
   loop.create_task(self.webServerApp._aJ())
   loop.create_task(self._bJ())
   loop.create_task(self._ac())
