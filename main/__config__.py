@@ -5,9 +5,9 @@ from gc import collect
 collect()
 _bG = ('1', 'true', 'on', 'yes')
 _be = ('0', 'false', 'off', 'no')
-_cO = 'cfg:'
-_ch = 'ram,EVSE'
-_er = '_evse_wifi_'
+_cT = 'cfg:'
+_ck = 'ram,EVSE'
+_eB = '_evse_wifi_'
 _aq = ('ERRORS',)
 def _aV(value, default=False):
  if value is None:
@@ -45,10 +45,10 @@ def _aa(variable, value):
    return None
  if ';' in text or '\n' in text or '\r' in text:
   return None
- if variable == 'ID' and (not _cm(text)):
+ if variable == 'ID' and (not _cp(text)):
   return None
  if variable.startswith('in,') or variable.startswith('inp,'):
-  number = _bJ(text)
+  number = _bK(text)
   if number is None:
    return None
   if variable == 'in,EVSE-NUMBER' and (not 0 <= number <= 10):
@@ -57,9 +57,9 @@ def _aa(variable, value):
    return None
   return str(number)
  return text
-def _cm(value):
+def _cp(value):
  return 4 <= len(value) <= 22
-def _bJ(text):
+def _bK(text):
  try:
   number = float(text)
   if number != int(number):
@@ -67,7 +67,7 @@ def _bJ(text):
   return int(number)
  except Exception:
   return None
-def _dc():
+def _dh():
  try:
   for name in os.listdir():
    if name.startswith('rev_') or name.startswith('tst_'):
@@ -122,34 +122,34 @@ class Config:
   self._bc = 'setting.dat.tmp'
   self.ram = {}
   self.links = {}
-  self._dr = 0
-  self.handle_configure('txt,ACTUAL SW VERSION', _dc())
- def _bU(self, variable, default=False):
+  self._dw = 0
+  self.handle_configure('txt,ACTUAL SW VERSION', _dh())
+ def _bX(self, variable, default=False):
   return _aV(self.config.get(variable), default)
- def _O(self, _dH):
-  limit = int(self.config['inp,EVSE{}'.format(_dH)])
-  if _dH in self.links and limit > 80:
+ def _O(self, _dO):
+  limit = int(self.config['inp,EVSE{}'.format(_dO)])
+  if _dO in self.links and limit > 80:
    return 0
   if limit < 6:
    return 0
-  value = self.ram.get(_ch + str(_dH))
+  value = self.ram.get(_ck + str(_dO))
   if value is None or value > limit:
    return limit
   return value
- def _dJ(self):
+ def _dQ(self):
   ram = {}
   for i in range(1, 10 + 1):
-   ram[_ch + str(i)] = str(self._O(i))
+   ram[_ck + str(i)] = str(self._O(i))
   return ram
- def _da(self, variable, value):
+ def _df(self, variable, value):
   try:
-   _dH = int(variable[len(_ch):])
+   _dO = int(variable[len(_ck):])
    current = int(float(str(value).strip()))
   except Exception:
    return False
-  if not 1 <= _dH <= 10:
+  if not 1 <= _dO <= 10:
    return False
-  limit = int(self.config['inp,EVSE{}'.format(_dH)])
+  limit = int(self.config['inp,EVSE{}'.format(_dO)])
   if current < 6 or current > limit:
    return False
   if current == limit:
@@ -181,29 +181,29 @@ class Config:
   for i in self.config:
    if i.startswith('sw,') or i == 'DHCP':
     default = i in self.defaults
-    _cr = '1' if _aV(self.config[i], default) else '0'
-    if self.config[i] != _cr:
-     self.config[i] = _cr
-     setting[i] = _cr
+    _cv = '1' if _aV(self.config[i], default) else '0'
+    if self.config[i] != _cv:
+     self.config[i] = _cv
+     setting[i] = _cv
      fixed = True
   if _ad or fixed:
    self._aG(setting)
-  if not _cm(self.config['ID']):
+  if not _cp(self.config['ID']):
    id = bytearray(os.urandom(4))
-   _en = ''
+   _ev = ''
    for i in range(0, len(id)):
-    _en += str(int(id[i]))
-   self.config['ID'] = _en[-5:]
+    _ev += str(int(id[i]))
+   self.config['ID'] = _ev[-5:]
    self.handle_configure('ID', self.config['ID'])
   return self.config
  def handle_configure(self, variable, value):
   try:
-   if not isinstance(variable, str) or not variable or variable.startswith(_er) or any((c in variable for c in ';\r\n')):
+   if not isinstance(variable, str) or not variable or variable.startswith(_eB) or any((c in variable for c in ';\r\n')):
     return False
-   if variable.startswith(_ch):
-    ok = self._da(variable, value)
+   if variable.startswith(_ck):
+    ok = self._df(variable, value)
     if ok:
-     self._dr += 1
+     self._dw += 1
     return ok
    new_value = _aa(variable, value)
    if new_value is None:
@@ -221,7 +221,7 @@ class Config:
    if setting.get(variable) != new_value:
     setting[variable] = new_value
     self._aG(setting)
-    self._dr += 1
+    self._dw += 1
     self.getConfig()
    elif self.config.get(variable) != new_value:
     self.config[variable] = new_value
@@ -244,9 +244,9 @@ class Config:
      variable, value = line.split(';', 1)
     except ValueError:
      continue
-    if variable.startswith(_er):
+    if variable.startswith(_eB):
      try:
-      index = int(variable[len(_er):])
+      index = int(variable[len(_eB):])
      except ValueError:
       continue
      if 1 <= index <= 10:
@@ -265,7 +265,7 @@ class Config:
    return self._ai(self._J)
   except OSError:
    return self._ai(self._bc)
- def _cG(self, amps, links):
+ def _cL(self, amps, links):
   settings = self.config.copy()
   settings['in,EVSE-NUMBER'] = str(len(amps))
   for i, current in enumerate(amps, 1):
@@ -275,10 +275,10 @@ class Config:
   self._aG(settings, links)
   for i in range(1, 10 + 1):
    if self.links.get(i, {}).get('uid') != links.get(i, {}).get('uid'):
-    self.ram.pop(_ch + str(i), None)
+    self.ram.pop(_ck + str(i), None)
   self.config.update(settings)
   self.links = links
-  self._dr += 1
+  self._dw += 1
  def _aG(self, setting, links=None):
   if links is None:
    links = self.links
@@ -289,7 +289,7 @@ class Config:
     f.write(str(value))
     f.write('\n')
    for i, link in links.items():
-    f.write(_er + str(i) + ';' + json.dumps(link) + '\n')
+    f.write(_eB + str(i) + ';' + json.dumps(link) + '\n')
   try:
    os.remove(self._J)
   except OSError:

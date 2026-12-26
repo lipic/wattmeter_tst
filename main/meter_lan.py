@@ -14,9 +14,9 @@ except ImportError:
   return int(time.monotonic() * 1000)
  def ticks_diff(a, b):
   return a - b
-_dX = b'VILMIO-METER/1?'
-_dY = b'VILMIO-METER/1 '
-def _ex(ip):
+_ee = b'VILMIO-METER/1?'
+_ef = b'VILMIO-METER/1 '
+def _eH(ip):
  if not isinstance(ip, str) or not 7 <= len(ip) <= 15:
   raise ValueError()
  parts = ip.split('.')
@@ -31,30 +31,30 @@ def _ex(ip):
  return value
 def local_ip(ip):
  try:
-  n = _ex(ip)
+  n = _eH(ip)
   return n >> 24 == 10 or n >> 20 == 2753 or n >> 16 == 49320
  except ValueError:
   return False
-def _cX(wifi):
+def _dc(wifi):
  if not wifi.isConnected():
   raise OSError()
  ip, mask = wifi.wlan_sta.ifconfig()[:2]
- addr, bits = (_ex(ip), _ex(mask))
+ addr, bits = (_eH(ip), _eH(mask))
  hosts = bits ^ 4294967295
  base = addr & bits
  if not local_ip(ip) or not bits or hosts & hosts + 1 or (not base < addr < base + hosts):
   raise OSError()
  return (ip, base, base + hosts)
-def _eE(ip, net):
+def _eP(ip, net):
  own, first, last = net
- return ip != own and local_ip(ip) and (first < _ex(ip) < last)
-def _cm(uid):
+ return ip != own and local_ip(ip) and (first < _eH(ip) < last)
+def _cp(uid):
  return isinstance(uid, str) and 4 <= len(uid) <= 22 and (uid == uid.strip()) and all((ord(c) >= 32 and ord(c) != 127 for c in uid))
 async def respond(wifi, setting, wattmeter):
  while True:
   sock = None
   try:
-   net = _cX(wifi)
+   net = _dc(wifi)
    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
    sock.setblocking(False)
    sock.bind(('0.0.0.0', 48801))
@@ -66,15 +66,15 @@ async def respond(wifi, setting, wattmeter):
      if poller.poll(0):
       break
     else:
-     if _cX(wifi) != net:
+     if _dc(wifi) != net:
       break
      continue
-    data, peer = sock.recvfrom(len(_dX) + 1)
-    if not data or _cX(wifi) != net:
+    data, peer = sock.recvfrom(len(_ee) + 1)
+    if not data or _dc(wifi) != net:
      break
     uid = setting.config.get('ID')
-    if data == _dX and _eE(peer[0], net) and _cm(uid):
-     sock.sendto(_dY + uid.encode(), peer)
+    if data == _ee and _eP(peer[0], net) and _cp(uid):
+     sock.sendto(_ef + uid.encode(), peer)
   except (OSError, ValueError, MemoryError):
    pass
   finally:
@@ -82,7 +82,7 @@ async def respond(wifi, setting, wattmeter):
     sock.close()
   await sleep_ms(1000)
 async def discover(wifi):
- net = _cX(wifi)
+ net = _dc(wifi)
  dest = '.'.join((str(n) for n in net[2].to_bytes(4, 'big')))
  found = {}
  sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -100,26 +100,26 @@ async def discover(wifi):
    if elapsed >= 1400:
     break
    if sent < 2 and elapsed >= sent * (1400 // 2):
-    sock.sendto(_dX, (dest, 48801))
+    sock.sendto(_ee, (dest, 48801))
     sent += 1
    if poller.poll(0):
     data, (ip, port) = sock.recvfrom(112)
     if not data:
      break
-    if port == 48801 and data.startswith(_dY) and _eE(ip, net):
+    if port == 48801 and data.startswith(_ef) and _eP(ip, net):
      try:
-      uid = data[len(_dY):].decode()
+      uid = data[len(_ef):].decode()
      except ValueError:
       uid = None
-     if _cm(uid) and ip not in found.values() and (uid not in found):
+     if _cp(uid) and ip not in found.values() and (uid not in found):
       found[uid] = ip
    await sleep_ms(25)
  finally:
   sock.close()
- if _cX(wifi) != net:
+ if _dc(wifi) != net:
   raise OSError()
  return [{'id': uid, 'ip': ip} for uid, ip in found.items()]
-async def _ew(ip, path, limit):
+async def _eG(ip, path, limit):
  reader, writer = await asyncio.open_connection(ip, 8000)
  try:
   writer.write('GET /{} HTTP/1.0\r\nHost: {}:8000\r\nConnection: close\r\n\r\n'.format(path, ip).encode())
@@ -147,36 +147,36 @@ async def _ew(ip, path, limit):
   writer.close()
   await writer.wait_closed()
 async def _get(wifi, ip, path, limit):
- if not _eE(ip, _cX(wifi)):
+ if not _eP(ip, _dc(wifi)):
   raise ValueError()
  try:
   if hasattr(asyncio, 'wait_for_ms'):
-   return await asyncio.wait_for_ms(_ew(ip, path, limit), 1400)
-  return await asyncio.wait_for(_ew(ip, path, limit), 1400 / 1000)
+   return await asyncio.wait_for_ms(_eG(ip, path, limit), 1400)
+  return await asyncio.wait_for(_eG(ip, path, limit), 1400 / 1000)
  except (asyncio.TimeoutError, ValueError, TypeError):
   raise OSError()
-async def _dh(wifi, ip):
+async def _dm(wifi, ip):
  info = await _get(wifi, ip, 'getEspID', 256)
  value = info.get('ID')
  if info.get('IP') == ip and isinstance(value, str):
   parts = value.split(':', 1)
   if len(parts) == 2 and parts[0].strip().lower() in ('wattmeter', 'iotmeter'):
    uid = parts[1].strip()
-   if _cm(uid):
+   if _cp(uid):
     return {'id': uid, 'ip': ip}
  raise OSError()
 async def measure(wifi, meter):
  try:
   data = await _get(wifi, meter['ip'], 'updateData?meter=1', 4096)
   uid = data.get('ID')
-  if type(uid) not in (str, int) or not _cm(meter['id']) or str(uid) != meter['id']:
+  if type(uid) not in (str, int) or not _cp(meter['id']) or str(uid) != meter['id']:
    return None
-  _eW = 0
+  _fh = 0
   for key in ('P1', 'P2', 'P3'):
    n = data.get(key)
    if type(n) is not int or not -32768 <= n <= 65535:
     return None
-   _eW += n - 65536 if n > 32767 else n
-  return _eW
+   _fh += n - 65536 if n > 32767 else n
+  return _fh
  except (KeyError, OSError, ValueError, TypeError, MemoryError):
   return None

@@ -31,22 +31,22 @@ def _aM(obj):
  else:
   yield json.dumps(obj)
 _bd = hasattr(asyncio, 'Loop') and hasattr(asyncio, 'wait_for')
-_cR = 'web:'
+_cW = 'web:'
 class _aI:
- def __init__(self, wlan, wattmeter, evse, _dS, _dI, setting):
-  self._dS = _dS
-  self._dI = _dI
+ def __init__(self, wlan, wattmeter, evse, _dZ, _dP, setting):
+  self._dZ = _dZ
+  self._dP = _dP
   self.wifi_manager = wlan
-  self._bW = self.wifi_manager.getIp()
+  self._bZ = self.wifi_manager.getIp()
   self.wattmeter = wattmeter
   self.evse = evse
   self.port = 8000
-  self._cv = dict()
+  self._cy = dict()
   self.setting = setting
   self.home = None
-  self._dV = [('/', self._eD('main')), ('/datatable', self._eD('datatable')), ('/overview', self._eD('overview')), ('/updateWificlient', self._H), ('/updateSetting', self._ao), ('/updateData', self._bA), ('/homeConfig', self._br), ('/meterDiscovery', self._X), ('/meterReadings', self._am), ('/updateEvse', self._bB), ('/evseConfig', self._bo), ('/evseDiscovery', self.evse_discovery), ('/settings', self._eD('settings')), ('/powerChart', self._eD('powerChart')), ('/energyChart', self._eD('energyChart')), ('/getEspID', self._bT), ('/modbusRW', self._cC), ('/diag', self.diag)]
+  self._ec = [('/', self._eO('main')), ('/datatable', self._eO('datatable')), ('/overview', self._eO('overview')), ('/updateWificlient', self._H), ('/updateSetting', self._ao), ('/updateData', self._bA), ('/homeConfig', self._br), ('/meterDiscovery', self._X), ('/meterReadings', self._am), ('/updateEvse', self._bB), ('/evseConfig', self._bo), ('/evseDiscovery', self.evse_discovery), ('/settings', self._eO('settings')), ('/powerChart', self._eO('powerChart')), ('/energyChart', self._eO('energyChart')), ('/getEspID', self._bW), ('/modbusRW', self._cG), ('/diag', self.diag)]
   self._ax = None
-  self.app = picoweb.WebApp(None, self._dV)
+  self.app = picoweb.WebApp(None, self._ec)
   self._e()
   self.active = 0
   self.waiting = 0
@@ -71,19 +71,24 @@ class _aI:
  def _j(self):
   handle = self.app._handle
   async def limited(reader, writer):
-   if self.waiting >= 8 or not await self._eM():
+   if self.waiting >= 8 or not await self._eX():
     try:
      await writer.aclose()
     except Exception:
      pass
     return
+   mark = getattr(self, 'mark', None)
    try:
+    if mark:
+     mark(b'web')
     collect()
     await handle(reader, writer)
    finally:
+    if mark:
+     mark(b'web end')
     self.active -= 1
   self.app._handle = limited
- async def _eM(self):
+ async def _eX(self):
   self.waiting += 1
   try:
    start = ticks_ms()
@@ -95,17 +100,17 @@ class _aI:
    return True
   finally:
    self.waiting -= 1
- def _eD(self, name):
+ def _eO(self, name):
   def show(req, resp):
    collect()
    yield from picoweb.start_response(resp)
    yield from self.app.render_template(resp, name + '.html', () if name in ('main', 'overview') else (req,))
   return show
- def _cC(self, req, resp):
+ def _cG(self, req, resp):
   collect()
   if req.method == 'POST':
-   _cv = {'process': 0, 'value': 'Bad request'}
-   i = await self._cE(req)
+   _cy = {'process': 0, 'value': 'Bad request'}
+   i = await self._cI(req)
    try:
     reg = int(i['reg'])
     _id = int(i['id'])
@@ -118,91 +123,91 @@ class _aI:
      done = None
      if req_type == 'read':
       if _id == 0:
-       async with self._dS as w:
+       async with self._dZ as w:
         done = await w.readWattmeterRegister(reg, 1)
       else:
-       async with self._dI as e:
+       async with self._dP as e:
         done = await e.readEvseRegister(reg, 1, _id)
      elif req_type == 'write':
       if _id == 0:
-       async with self._dS as w:
+       async with self._dZ as w:
         done = await w.writeWattmeterRegister(reg, [data])
       else:
-       async with self._dI as e:
+       async with self._dP as e:
         done = await e.writeEvseRegister(reg, [data], _id)
      if done is not None:
-      _cv = {'process': 1, 'value': int(done[0] << 8 | done[1])}
+      _cy = {'process': 1, 'value': int(done[0] << 8 | done[1])}
      elif req_type in ('read', 'write'):
-      _cv = {'process': 0, 'value': 'Error during {} register'.format('reading' if req_type == 'read' else 'writing')}
+      _cy = {'process': 0, 'value': 'Error during {} register'.format('reading' if req_type == 'read' else 'writing')}
     except Exception as e:
-     _cv = {'process': 0, 'value': str(e)}
+     _cy = {'process': 0, 'value': str(e)}
    yield from picoweb.start_response(resp, 'application/json')
-   yield from resp.awrite(json.dumps(_cv))
+   yield from resp.awrite(json.dumps(_cy))
  def _bA(self, req, resp):
   collect()
-  _cv = {}
+  _cy = {}
   if req.method == 'POST':
-   i = await self._cE(req)
+   i = await self._cI(req)
    if i is not None and 'relay' in i:
     if self.wattmeter._G():
-     _cv = {'process': 1}
+     _cy = {'process': 1}
     else:
-     _cv = {'process': 0}
+     _cy = {'process': 0}
    elif i is not None and 'time' in i:
     try:
      t = i['time']
      rtc = RTC()
      rtc.datetime((int(t[2]), int(t[1]), int(t[0]), 0, int(t[3]), int(t[4]), int(t[5]), 0))
      self.wattmeter._aC = time()
-     self.wattmeter._cI = True
-     _cv = {'process': 'OK'}
+     self.wattmeter._cN = True
+     _cy = {'process': 'OK'}
     except Exception:
-     _cv = {'process': 0}
-   yield from picoweb.jsonify(resp, _cv)
+     _cy = {'process': 0}
+   yield from picoweb.jsonify(resp, _cy)
   else:
    if getattr(req, 'qs', '') == 'meter=1':
-    values = self.wattmeter._bM.data
+    values = self.wattmeter._bO.data
     yield from picoweb.jsonify(resp, {k: values.get(k) for k in ('ID', 'P1', 'P2', 'P3')})
     return
    _bm = int(self.setting.config['chargeMode'])
-   self.wattmeter._bM.data['chargeMode'] = _bm
+   self.wattmeter._bO.data['chargeMode'] = _bm
    yield from picoweb.start_response(resp, 'application/json')
-   yield from self._bl(resp, self.wattmeter._bM.data)
- def _ev(self):
+   yield from self._bl(resp, self.wattmeter._bO.data)
+ def _eF(self):
   if self.home is None:
    collect()
    from main import home, meter_lan
    self.home = home.Home(self.wifi_manager, self.setting, meter_lan)
   return self.home
- def _bI(self, resp, data):
+ def _bJ(self, resp, data):
   yield from picoweb.start_response(resp, 'application/json', headers='Cache-Control: no-store\r\n')
   yield from self._bl(resp, data)
  def _br(self, req, resp):
-  home = self._ev()
+  home = self._eF()
   data = {'error': 'invalid'}
   if req.method == 'GET':
    data = {'config': home.config}
-  elif req.method == 'POST' and self._cV(req):
+  elif req.method == 'POST' and self._da(req):
    from main.home import _bE
-   body = (yield from self._cE(req, _bE))
+   body = (yield from self._cI(req, _bE))
    if body is not None:
     data = (yield from home.save(body))
-  yield from self._bI(resp, data)
+  yield from self._bJ(resp, data)
  def _X(self, req, resp):
-  home = self._ev()
+  home = self._eF()
   data = {'meters': [], 'error': 'invalid'}
   if req.method == 'GET':
    data = (yield from home.discover())
-  elif req.method == 'POST' and self._cV(req):
-   body = (yield from self._cE(req, 128))
+  elif req.method == 'POST' and self._da(req):
+   body = (yield from self._cI(req, 128))
    if body is not None:
     data = (yield from home.discover(body))
-  yield from self._bI(resp, data)
+  yield from self._bJ(resp, data)
  def _am(self, req, resp):
   data = {'meters': [], 'error': 'invalid'}
   if req.method == 'GET':
-   data = (yield from self._ev()._dq())
-  yield from self._bI(resp, data)
+   data = (yield from self._eF()._dv())
+  yield from self._bJ(resp, data)
  def _bB(self, req, resp):
   yield from picoweb.start_response(resp, 'application/json')
   yield from self._bl(resp, self.evse.snapshot())
@@ -212,8 +217,8 @@ class _aI:
   data = {'process': False, 'error': 'invalid'}
   if req.method == 'GET':
    data = stations.config()
-  elif req.method == 'POST' and self._cV(req):
-   body = await self._cE(req, 3072)
+  elif req.method == 'POST' and self._da(req):
+   body = await self._cI(req, 3072)
    if body is not None:
     data = await stations.save(body)
   yield from picoweb.start_response(resp, 'application/json')
@@ -224,12 +229,12 @@ class _aI:
   data = {'stations': [], 'error': 'invalid'}
   if req.method == 'GET':
    data = await stations.search()
-  elif req.method == 'POST' and self._cV(req):
-   body = await self._cE(req)
+  elif req.method == 'POST' and self._da(req):
+   body = await self._cI(req)
    if body is not None:
     data = await stations.search(body)
-  yield from self._bI(resp, data)
- def _cV(self, req):
+  yield from self._bJ(resp, data)
+ def _da(self, req):
   for key in req.headers:
    if key.lower() == b'content-type':
     return req.headers[key].lower().split(b';', 1)[0].strip() == b'application/json'
@@ -237,59 +242,59 @@ class _aI:
  def _H(self, req, resp):
   collect()
   if req.method == 'POST':
-   _cv = {}
-   i = await self._cE(req)
+   _cy = {}
+   i = await self._cI(req)
    if i is None or not i.get('ssid'):
-    yield from picoweb.jsonify(resp, {'process': 0, 'ip': self._bW})
+    yield from picoweb.jsonify(resp, {'process': 0, 'ip': self._bZ})
     return
    if i['ssid'] == 'no_wifi':
     with open('wifi.dat', 'w') as f:
      f.write('')
     reset()
    else:
-    _cv = await self.wifi_manager.handle_configure(i['ssid'], i.get('password') or '')
-    self._bW = self.wifi_manager.getIp()
-    _cv = {'process': _cv, 'ip': self._bW}
+    _cy = await self.wifi_manager.handle_configure(i['ssid'], i.get('password') or '')
+    self._bZ = self.wifi_manager.getIp()
+    _cy = {'process': _cy, 'ip': self._bZ}
     yield from picoweb.start_response(resp, 'application/json')
-    yield from resp.awrite(json.dumps(_cv))
+    yield from resp.awrite(json.dumps(_cy))
   else:
    client = self.wifi_manager.getSSID()
-   _cv = {}
+   _cy = {}
    for i in client:
     if client[i] > -86 and len(i) > 0:
-     _cv[i] = client[i]
-   _cv['connectSSID'] = self.wifi_manager.getCurrentConnectSSID()
-   _cv['no_wifi'] = 0
+     _cy[i] = client[i]
+   _cy['connectSSID'] = self.wifi_manager.getCurrentConnectSSID()
+   _cy['no_wifi'] = 0
    yield from picoweb.start_response(resp, 'application/json')
-   yield from resp.awrite(json.dumps(_cv))
+   yield from resp.awrite(json.dumps(_cy))
  def _ao(self, req, resp):
   collect()
   if req.method == 'POST':
-   _cv = {'process': False}
-   i = await self._cE(req)
+   _cy = {'process': False}
+   i = await self._cI(req)
    if i is not None and 'variable' in i and ('value' in i):
-    _cv = {'process': self.setting.handle_configure(i['variable'], i['value'])}
+    _cy = {'process': self.setting.handle_configure(i['variable'], i['value'])}
    yield from picoweb.start_response(resp, 'application/json')
-   yield from resp.awrite(json.dumps(_cv))
+   yield from resp.awrite(json.dumps(_cy))
   else:
-   _cv = OrderedDict()
+   _cy = OrderedDict()
    config = self.setting.getConfig()
    for key in config:
-    _cv[key] = config[key]
-   for key, value in self.setting._dJ().items():
-    _cv[key] = value
+    _cy[key] = config[key]
+   for key, value in self.setting._dQ().items():
+    _cy[key] = value
    yield from picoweb.start_response(resp, 'application/json')
-   yield from self._bl(resp, _cv)
- def _bT(self, req, resp):
+   yield from self._bl(resp, _cy)
+ def _bW(self, req, resp):
   ip = '192.168.4.1'
   try:
    if self.wifi_manager.wlan_sta.isconnected():
     ip = self.wifi_manager.wlan_sta.ifconfig()[0]
   except Exception:
    pass
-  _cv = {'ID': ' Wattmeter: {}'.format(self.setting.config['ID']), 'IP': ip}
+  _cy = {'ID': ' Wattmeter: {}'.format(self.setting.config['ID']), 'IP': ip}
   yield from picoweb.start_response(resp, 'application/json')
-  yield from resp.awrite(json.dumps(_cv))
+  yield from resp.awrite(json.dumps(_cy))
  def _bl(self, resp, obj):
   chunk = ''
   for piece in _aM(obj):
@@ -332,12 +337,12 @@ class _aI:
     hi = mid
    collect()
   return lo
- def _cE(self, req, _dm=1024):
+ def _cI(self, req, _dr=1024):
   try:
    size = int(req.headers.get(b'Content-Length', req.headers.get(b'content-length', 0)))
   except Exception:
    size = 0
-  if size <= 0 or size > _dm:
+  if size <= 0 or size > _dr:
    return None
   try:
    body = (yield from req.reader.readexactly(size))

@@ -13,11 +13,11 @@ class _S:
   self.debug = debug
   self.server = None
   self.client = None
-  self._ej = ulogging.getLogger(__name__)
+  self._er = ulogging.getLogger(__name__)
   if debug:
-   self._ej.setLevel(ulogging.DEBUG)
+   self._er.setLevel(ulogging.DEBUG)
   else:
-   self._ej.setLevel(ulogging.INFO)
+   self._er.setLevel(ulogging.INFO)
   self._V()
   collect()
   with open('main/registers.json', 'r') as file:
@@ -25,16 +25,16 @@ class _S:
   collect()
   self.client.setup_registers(registers=_u, use_default_vals=True)
   _bp = float(setting_data['txt,ACTUAL SW VERSION'])
-  self._bS = '{}'.format(int(_bp * 1000))
-  _ay = hex(int(self._bS[2:], 10)).replace('0x', '')
-  self._bS = int('{}{}'.format(int(_bp * 10), _ay), 16)
-  _cH = ('00000' + str(setting_data['ID']))[-5:]
-  _cd = ['{:02x}'.format(ord('0'))]
-  for i in _cH:
-   _cd.append('{:02x}'.format(ord(i) & 255))
+  self._bV = '{}'.format(int(_bp * 1000))
+  _ay = hex(int(self._bV[2:], 10)).replace('0x', '')
+  self._bV = int('{}{}'.format(int(_bp * 10), _ay), 16)
+  _cM = ('00000' + str(setting_data['ID']))[-5:]
+  _cg = ['{:02x}'.format(ord('0'))]
+  for i in _cM:
+   _cg.append('{:02x}'.format(ord(i) & 255))
   self._aA = list()
   for i in range(0, 6, 2):
-   self._aA.append('0x{}{}'.format(_cd[i], _cd[i + 1]))
+   self._aA.append('0x{}{}'.format(_cg[i], _cg[i + 1]))
  def _V(self):
   try:
    if self.client is None:
@@ -43,7 +43,7 @@ class _S:
     self.client.bind(local_ip=self.ip, local_port=self.port)
    return True
   except Exception as e:
-   self._ej.error('modbus bind: {}'.format(e))
+   self._er.error('modbus bind: {}'.format(e))
    return False
  async def run(self):
   self._v()
@@ -54,7 +54,7 @@ class _S:
      self._D()
      self.client.process()
     except Exception as e:
-     self._ej.error(e)
+     self._er.error(e)
      self._V()
    await asyncio.sleep(0.4)
  def _D(self):
@@ -67,7 +67,7 @@ class _S:
  def _v(self):
   self.client.set_hreg(11, [1648])
   self.client.set_hreg(770, [4126])
-  self.client.set_hreg(772, [self._bS])
+  self.client.set_hreg(772, [self._bV])
   self.client.set_hreg(4098, [4])
   self.client.set_hreg(20480, [18799, 29805, 25972, 25970, int(self._aA[0], 16), int(self._aA[1], 16), int(self._aA[2], 16)])
   self.client.set_hreg(40960, [7])
@@ -88,13 +88,13 @@ class _S:
   self.client.set_hreg(20, [p2 * 10 & 65535, p2 * 10 >> 16 & 65535])
   p3 = self.data['P3'] if self.data['P3'] < 32768 else self.data['P3'] - 65536
   self.client.set_hreg(22, [p3 * 10 & 65535, p3 * 10 >> 16 & 65535])
-  _eS = (p1 + p2 + p3) * 10
-  self.client.set_hreg(40, [_eS & 65535, _eS >> 16 & 65535])
+  _fd = (p1 + p2 + p3) * 10
+  self.client.set_hreg(40, [_fd & 65535, _fd >> 16 & 65535])
   self.client.set_hreg(51, [500])
-  _bQ = int((self.data['E1tP'] + self.data['E2tP'] + self.data['E3tP']) / 10)
-  self.client.set_hreg(52, [_bQ & 65535, _bQ >> 16 & 65535])
-  _bP = int((self.data['E1tN'] + self.data['E2tN'] + self.data['E3tN']) / 10)
-  self.client.set_hreg(78, [_bP & 65535, _bP >> 16 & 65535])
+  _bS = int((self.data['E1tP'] + self.data['E2tP'] + self.data['E3tP']) / 10)
+  self.client.set_hreg(52, [_bS & 65535, _bS >> 16 & 65535])
+  _bR = int((self.data['E1tN'] + self.data['E2tN'] + self.data['E3tN']) / 10)
+  self.client.set_hreg(78, [_bR & 65535, _bR >> 16 & 65535])
   self.client.set_hreg(64, [int(self.data['E1tP'] / 10) & 65535, int(self.data['E1tP'] / 10) >> 16 & 65535])
   self.client.set_hreg(66, [int(self.data['E2tP'] / 10) & 65535, int(self.data['E2tP'] / 10) >> 16 & 65535])
   self.client.set_hreg(68, [int(self.data['E3tP'] / 10) & 65535, int(self.data['E3tP'] / 10) >> 16 & 65535])
