@@ -11,9 +11,9 @@ def load(name):
   except (AttributeError, KeyError):
    pass
  return module
-def _eR(*items):
- for _fI, name in items:
+def _eS(*items):
+ for _fJ, name in items:
   try:
-   delattr(_fI, name)
+   delattr(_fJ, name)
   except Exception:
    pass

@@ -3,13 +3,13 @@ import os
 import json
 from gc import collect
 collect()
-_bL = ('1', 'true', 'on', 'yes')
-_bi = ('0', 'false', 'off', 'no')
-_cZ = 'cfg:'
-_cq = 'ram,EVSE'
-_ff = '_evse_wifi_'
-_as = ('ERRORS',)
-def _aZ(value, default=False):
+_bM = ('1', 'true', 'on', 'yes')
+_bj = ('0', 'false', 'off', 'no')
+_da = 'cfg:'
+_cr = 'ram,EVSE'
+_fg = '_evse_wifi_'
+_at = ('ERRORS',)
+def _ba(value, default=False):
  if value is None:
   return default
  if isinstance(value, bool):
@@ -20,24 +20,24 @@ def _aZ(value, default=False):
   text = str(value).strip().lower()
  except Exception:
   return default
- if text in _bL:
+ if text in _bM:
   return True
- if text in _bi:
+ if text in _bj:
   return False
  try:
   return int(float(text)) != 0
  except Exception:
   return default
-def _ab(variable, value):
+def _ac(variable, value):
  if isinstance(value, bool):
   text = '1' if value else '0'
  else:
   text = str(value).strip()
  if variable.startswith('sw,') or variable == 'DHCP':
   low = text.lower()
-  if low in _bL:
+  if low in _bM:
    return '1'
-  if low in _bi:
+  if low in _bj:
    return '0'
   try:
    return '1' if int(float(text)) != 0 else '0'
@@ -45,10 +45,10 @@ def _ab(variable, value):
    return None
  if ';' in text or '\n' in text or '\r' in text:
   return None
- if variable == 'ID' and (not _cy(text)):
+ if variable == 'ID' and (not _cz(text)):
   return None
  if variable.startswith('in,') or variable.startswith('inp,'):
-  number = _bP(text)
+  number = _bQ(text)
   if number is None:
    return None
   if variable == 'in,EVSE-NUMBER' and (not 0 <= number <= 10):
@@ -57,9 +57,9 @@ def _ab(variable, value):
    return None
   return str(number)
  return text
-def _cy(value):
+def _cz(value):
  return 4 <= len(value) <= 22
-def _bP(text):
+def _bQ(text):
  try:
   number = float(text)
   if number != int(number):
@@ -67,7 +67,7 @@ def _bP(text):
   return int(number)
  except Exception:
   return None
-def _dr():
+def _ds():
  try:
   for name in os.listdir():
    if name.startswith('rev_') or name.startswith('tst_'):
@@ -119,38 +119,38 @@ class Config:
   self.config['in,AC-IN-MAX-CURRENT-FROM-GRID-A'] = '25'
   self.defaults = [key for key in self.config if self.config[key] == '1' and (key.startswith('sw,') or key == 'DHCP')]
   self._I = 'setting.dat'
-  self._bg = 'setting.dat.tmp'
+  self._bh = 'setting.dat.tmp'
   self.ram = {}
   self.links = {}
-  self._dH = 0
+  self._dI = 0
   self.loaded = False
-  self.handle_configure('txt,ACTUAL SW VERSION', _dr())
- def _cd(self, variable, default=False):
-  return _aZ(self.config.get(variable), default)
- def _N(self, _ei):
-  limit = int(self.config['inp,EVSE{}'.format(_ei)])
-  if _ei in self.links and limit > 80:
+  self.handle_configure('txt,ACTUAL SW VERSION', _ds())
+ def _ce(self, variable, default=False):
+  return _ba(self.config.get(variable), default)
+ def _N(self, _ej):
+  limit = int(self.config['inp,EVSE{}'.format(_ej)])
+  if _ej in self.links and limit > 80:
    return 0
   if limit < 6:
    return 0
-  value = self.ram.get(_cq + str(_ei))
+  value = self.ram.get(_cr + str(_ej))
   if value is None or value > limit:
    return limit
   return value
- def _ek(self):
+ def _el(self):
   ram = {}
   for i in range(1, 10 + 1):
-   ram[_cq + str(i)] = str(self._N(i))
+   ram[_cr + str(i)] = str(self._N(i))
   return ram
- def _do(self, variable, value):
+ def _dp(self, variable, value):
   try:
-   _ei = int(variable[len(_cq):])
+   _ej = int(variable[len(_cr):])
    current = int(float(str(value).strip()))
   except Exception:
    return False
-  if not 1 <= _ei <= 10:
+  if not 1 <= _ej <= 10:
    return False
-  limit = int(self.config['inp,EVSE{}'.format(_ei)])
+  limit = int(self.config['inp,EVSE{}'.format(_ej)])
   if current < 6 or current > limit:
    return False
   if current == limit:
@@ -161,53 +161,53 @@ class Config:
  def getConfig(self):
   setting = {}
   try:
-   setting = self._ba()
+   setting = self._bb()
   except OSError:
    setting = {}
   if len(setting) != len(self.config):
    for i in self.config:
-    if i in setting and i not in _as:
+    if i in setting and i not in _at:
      if self.config[i] != setting[i]:
       self.config[i] = setting[i]
    setting = {}
-  _ae = False
+  _af = False
   for i in self.config:
    if i in setting:
-    if i not in _as and self.config[i] != setting[i]:
+    if i not in _at and self.config[i] != setting[i]:
      self.config[i] = setting[i]
    else:
     setting[i] = self.config[i]
-    _ae = True
+    _af = True
   fixed = False
   for i in self.config:
    if i.startswith('sw,') or i == 'DHCP':
     default = i in self.defaults
-    _cC = '1' if _aZ(self.config[i], default) else '0'
-    if self.config[i] != _cC:
-     self.config[i] = _cC
-     setting[i] = _cC
+    _cD = '1' if _ba(self.config[i], default) else '0'
+    if self.config[i] != _cD:
+     self.config[i] = _cD
+     setting[i] = _cD
      fixed = True
-  if _ae or fixed:
-   self._aI(setting)
+  if _af or fixed:
+   self._aJ(setting)
   self.loaded = True
-  if not _cy(self.config['ID']):
+  if not _cz(self.config['ID']):
    id = bytearray(os.urandom(4))
-   _eY = ''
+   _eZ = ''
    for i in range(0, len(id)):
-    _eY += str(int(id[i]))
-   self.config['ID'] = _eY[-5:]
+    _eZ += str(int(id[i]))
+   self.config['ID'] = _eZ[-5:]
    self.handle_configure('ID', self.config['ID'])
   return self.config
  def handle_configure(self, variable, value):
   try:
-   if not isinstance(variable, str) or not variable or variable.startswith(_ff) or any((c in variable for c in ';\r\n')):
+   if not isinstance(variable, str) or not variable or variable.startswith(_fg) or any((c in variable for c in ';\r\n')):
     return False
-   if variable.startswith(_cq):
-    ok = self._do(variable, value)
+   if variable.startswith(_cr):
+    ok = self._dp(variable, value)
     if ok:
-     self._dH += 1
+     self._dI += 1
     return ok
-   new_value = _ab(variable, value)
+   new_value = _ac(variable, value)
    if new_value is None:
     return False
    if self.links:
@@ -223,20 +223,20 @@ class Config:
     if old != new_value:
      self.config[variable] = new_value
      try:
-      self._aI(self.config)
+      self._aJ(self.config)
      except Exception:
       self.config[variable] = old
       raise
-     self._dH += 1
+     self._dI += 1
     return True
    try:
-    setting = self._ba()
+    setting = self._bb()
    except OSError:
     setting = {}
    if setting.get(variable) != new_value:
     setting[variable] = new_value
-    self._aI(setting)
-    self._dH += 1
+    self._aJ(setting)
+    self._dI += 1
     self.getConfig()
    elif self.config.get(variable) != new_value:
     self.config[variable] = new_value
@@ -247,7 +247,7 @@ class Config:
   if variable == 'bt,RESET WATTMETER':
    from machine import reset
    reset()
- def _ak(self, path):
+ def _al(self, path):
   setting = {}
   links = {}
   with open(path) as f:
@@ -259,9 +259,9 @@ class Config:
      variable, value = line.split(';', 1)
     except ValueError:
      continue
-    if variable.startswith(_ff):
+    if variable.startswith(_fg):
      try:
-      index = int(variable[len(_ff):])
+      index = int(variable[len(_fg):])
      except ValueError:
       continue
      if 1 <= index <= 10:
@@ -275,38 +275,38 @@ class Config:
   if links != self.links:
    self.links = links
   return setting
- def _ba(self):
+ def _bb(self):
   try:
-   return self._ak(self._I)
+   return self._al(self._I)
   except OSError:
-   return self._ak(self._bg)
- def _cR(self, amps, links):
+   return self._al(self._bh)
+ def _cS(self, amps, links):
   settings = self.config.copy()
   settings['in,EVSE-NUMBER'] = str(len(amps))
   for i, current in enumerate(amps, 1):
    settings['inp,EVSE' + str(i)] = str(current)
   if settings == self.config and links == self.links:
    return
-  self._aI(settings, links)
+  self._aJ(settings, links)
   for i in range(1, 10 + 1):
    if self.links.get(i, {}).get('uid') != links.get(i, {}).get('uid'):
-    self.ram.pop(_cq + str(i), None)
+    self.ram.pop(_cr + str(i), None)
   self.config.update(settings)
   self.links = links
-  self._dH += 1
- def _aI(self, setting, links=None):
+  self._dI += 1
+ def _aJ(self, setting, links=None):
   if links is None:
    links = self.links
-  with open(self._bg, 'w') as f:
+  with open(self._bh, 'w') as f:
    for variable, value in setting.items():
     f.write(variable)
     f.write(';')
     f.write(str(value))
     f.write('\n')
    for i, link in links.items():
-    f.write(_ff + str(i) + ';' + json.dumps(link) + '\n')
+    f.write(_fg + str(i) + ';' + json.dumps(link) + '\n')
   try:
    os.remove(self._I)
   except OSError:
    pass
-  os.rename(self._bg, self._I)
+  os.rename(self._bh, self._I)
